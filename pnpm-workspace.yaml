@@ -1,0 +1,14 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+  - "sites/*"
+  - "tools/*"
+allowBuilds:
+  esbuild: true
+  mongodb-memory-server: set this to true or false
+# One copy of next/react everywhere, otherwise NextRequest types from the
+# guard package and from each site are different (incompatible) types.
+overrides:
+  react: 19.3.0
+  react-dom: 19.3.0
+  "@types/node": ^22

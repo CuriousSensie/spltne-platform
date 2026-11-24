@@ -1,0 +1,119 @@
+#!/usr/bin/env tsx
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { api, apiConfig } from "./api";
+import { lintSite } from "./lint";
+import {
+  SLUG_RE, copyScaffold, exists, newSessionSecret, removeDir, writeEnvFile, type SiteEnv,
+} from "./scaffold";
+import { addDomain, createProject, setEnv, vercelConfig } from "./vercel";
+
+const ROOT = resolve(import.meta.dirname, "../../..");
+const siteDir = (slug: string) => join(ROOT, "sites", slug);
+
+const USAGE = `spletne <command>
+  new-site <slug> --name "Business" --email owner@x.si [--vercel] [--show-secrets]
+  sync-schema <slug>        push src/content.ts schema + defaults to the admin
+  lint <slug>               fail on hard-coded visible text in JSX
+  teardown <slug> --yes     delete Vercel project + mark deleted + remove folder
+  create-admin <email>      create a partner login (password printed once)
+Env: ADMIN_URL, ADMIN_API_KEY, [VERCEL_TOKEN, VERCEL_TEAM_ID, VERCEL_GIT_REPO]`;
+
+function needSlug(slug: string | undefined): string {
+  if (!slug || !SLUG_RE.test(slug)) throw new Error(`Provide a valid slug (got "${slug ?? ""}")`);
+  return slug;
+}
+
+async function syncSchema(slug: string): Promise<void> {
+  const file = join(siteDir(slug), "src", "content.ts");
+  const mod = (await import(pathToFileURL(file).href)) as { content?: { jsonSchema: Record<string, unknown>; defaults: unknown } };
+  if (!mod.content) throw new Error(`${file} must export \`content\` from defineContent()`);
+  await api(apiConfig(), "PUT", `/api/admin/sites/${slug}/schema`, {
+    schemaJson: mod.content.jsonSchema,
+    defaults: mod.content.defaults,
+  });
+}
+
+async function newSite(slug: string, values: { name?: string; email?: string; vercel?: boolean; "show-secrets"?: boolean }): Promise<void> {
+  if (!values.name || !values.email) throw new Error("--name and --email are required");
+  const cfg = apiConfig();
+  const dir = siteDir(slug);
+  await copyScaffold(join(ROOT, "templates", "scaffold"), dir, slug);
+  try {
+    const created = await api<{ host: string; password: string; code: string; apiToken: string; revalidateToken: string; expiresAt: string }>(
+      cfg, "POST", "/api/admin/sites", { slug, businessName: values.name, contactEmail: values.email },
+    );
+    const env: SiteEnv = {
+      SITE_SLUG: slug,
+      SITE_SESSION_SECRET: newSessionSecret(),
+      SITE_API_TOKEN: created.apiToken,
+      SITE_REVALIDATE_TOKEN: created.revalidateToken,
+      CONTROL_PLANE_URL: cfg.baseUrl,
+    };
+    await writeEnvFile(join(dir, ".env.local"), env);
+
+    if (values.vercel) {
+      const v = vercelConfig();
+      const project = await createProject(v, slug);
+      await api(cfg, "PATCH", `/api/admin/sites/${slug}`, { vercelProjectId: project.id });
+      await setEnv(v, project.id, env);
+      await addDomain(v, project.id, created.host);
+      console.log(`Vercel project ${project.id} created, env set, domain ${created.host} added. Push the monorepo to deploy.`);
+    }
+
+    await syncSchema(slug);
+    console.log(`Created ${created.host} (expires ${created.expiresAt}). Edit sites/${slug}/src, then \`spletne lint ${slug}\`.`);
+    if (values["show-secrets"]) console.log(`password: ${created.password}\ncode: ${created.code}`);
+    else console.log("Access credentials are generated when you press “Pošlji dostop stranki” in the admin.");
+  } catch (error) {
+    // Don't leave a half-created folder behind that blocks a retry.
+    await removeDir(dir);
+    throw error;
+  }
+}
+
+async function main(): Promise<void> {
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: {
+      name: { type: "string" }, email: { type: "string" },
+      vercel: { type: "boolean" }, yes: { type: "boolean" }, "show-secrets": { type: "boolean" },
+    },
+  });
+  const [command, arg] = positionals;
+  switch (command) {
+    case "new-site": return newSite(needSlug(arg), values);
+    case "sync-schema": return syncSchema(needSlug(arg));
+    case "lint": {
+      const slug = needSlug(arg);
+      const reports = await lintSite(siteDir(slug));
+      for (const r of reports) console.error(`${r.file}:${r.line}  ${r.kind}  "${r.text}"`);
+      if (reports.length) throw new Error(`${reports.length} hard-coded string(s): move them into src/content.ts`);
+      console.log("lint ok");
+      return;
+    }
+    case "teardown": {
+      const slug = needSlug(arg);
+      if (!values.yes) throw new Error("Refusing without --yes");
+      await api(apiConfig(), "DELETE", `/api/admin/sites/${slug}`);
+      if (await exists(siteDir(slug))) await removeDir(siteDir(slug));
+      console.log(`Torn down ${slug}`);
+      return;
+    }
+    case "create-admin": {
+      if (!arg) throw new Error("Provide an email");
+      const r = await api<{ email: string; password: string }>(apiConfig(), "POST", "/api/admin/admins", { email: arg });
+      console.log(`${r.email}\npassword: ${r.password}\n(shown once)`);
+      return;
+    }
+    default:
+      console.log(USAGE);
+      if (command) process.exitCode = 1;
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});

@@ -1,0 +1,28 @@
+:root { color-scheme: light dark; --b: #3a4a62; --bg: #fff; --fg: #111; --mut: #667; --acc: #0b5fff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0b1220; --fg: #eef1f6; --mut: #9aa6b8; --acc: #6ea0ff; --b: #2b3a52; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+main { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+header.top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+a { color: var(--acc); }
+h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--b); }
+th { color: var(--mut); font-weight: 500; font-size: .85rem; }
+input, textarea, button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--b); border-radius: .4rem; padding: .5rem .65rem; }
+input, textarea { width: 100%; }
+textarea { min-height: 5.5rem; resize: vertical; }
+button { cursor: pointer; background: var(--acc); color: #fff; border-color: var(--acc); }
+button.secondary { background: transparent; color: var(--fg); border-color: var(--b); }
+button.danger { background: #c0352b; border-color: #c0352b; }
+button:disabled { opacity: .55; cursor: wait; }
+fieldset { border: 1px solid var(--b); border-radius: .5rem; margin: .75rem 0; padding: .5rem .9rem .9rem; }
+legend { padding: 0 .4rem; color: var(--mut); font-size: .85rem; }
+label.f { display: grid; gap: .25rem; margin: .6rem 0; font-size: .9rem; }
+.row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.badge { display: inline-block; padding: .05rem .5rem; border-radius: 99px; border: 1px solid var(--b); font-size: .8rem; }
+.msg { margin: .75rem 0; padding: .6rem .8rem; border-radius: .4rem; border: 1px solid var(--b); white-space: pre-wrap; }
+.msg.err { border-color: #c0352b; }
+.secret { font: 1rem ui-monospace, monospace; letter-spacing: .03em; }
+.sticky { position: sticky; bottom: 0; background: var(--bg); padding: .75rem 0; border-top: 1px solid var(--b); }
+.count { color: var(--mut); font-size: .75rem; text-align: right; }

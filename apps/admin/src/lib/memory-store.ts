@@ -1,0 +1,51 @@
+import { DuplicateError, type AdminRecord, type ContentRecord, type SiteRecord, type Store } from "./types";
+
+/** In-memory Store for tests and offline dev. Mirrors the Mongo unique indexes. */
+export function createMemoryStore(): Store {
+  const sites = new Map<string, SiteRecord>();
+  const content = new Map<string, ContentRecord>();
+  const admins = new Map<string, AdminRecord>();
+  const failures = new Map<string, Date[]>();
+  const find = (pred: (s: SiteRecord) => boolean) => [...sites.values()].find(pred) ?? null;
+
+  return {
+    async getSiteBySlug(slug) { return sites.get(slug) ?? null; },
+    async getSiteByTokenHash(h) { return find((s) => s.apiTokenHash === h); },
+    async getSiteByCodeHash(h) { return find((s) => s.codeHash === h); },
+    async insertSite(site) {
+      if (sites.has(site.slug)) throw new DuplicateError("slug");
+      if (find((s) => s.host === site.host)) throw new DuplicateError("host");
+      if (find((s) => s.codeHash === site.codeHash)) throw new DuplicateError("code");
+      sites.set(site.slug, { ...site });
+    },
+    async updateSite(slug, patch) {
+      const s = sites.get(slug);
+      if (!s) return false;
+      sites.set(slug, { ...s, ...patch });
+      return true;
+    },
+    async listSites() {
+      return [...sites.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    },
+    async recordFailure(key, at) { failures.set(key, [...(failures.get(key) ?? []), at]); },
+    async countFailures(key, since) {
+      const hits = (failures.get(key) ?? []).filter((d) => d >= since);
+      return { count: hits.length, last: hits.at(-1) ?? null };
+    },
+    async clearFailures(key) { failures.delete(key); },
+    async getContent(slug) { return content.get(slug) ?? null; },
+    async upsertContent(slug, patch) {
+      const prev = content.get(slug) ?? {
+        slug, schemaJson: {}, defaults: null, draft: null, published: null,
+        publishedAt: null, updatedAt: new Date(), updatedBy: "system",
+      };
+      content.set(slug, { ...prev, ...patch, slug });
+    },
+    async deleteContent(slug) { content.delete(slug); },
+    async getAdminByEmail(email) { return [...admins.values()].find((a) => a.email === email) ?? null; },
+    async insertAdmin(admin) {
+      if ([...admins.values()].some((a) => a.email === admin.email)) throw new DuplicateError("email");
+      admins.set(admin.id, admin);
+    },
+  };
+}

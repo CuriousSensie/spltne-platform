@@ -1,0 +1,153 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { createMemoryStore } from "./memory-store";
+import {
+  CODE_LOCKOUT, GRACE_DAYS, LOCKOUT, PREVIEW_DAYS, createSite, extendSite, markDeleted, publish,
+  readPublished, resolvePreviewCode, rotatePassword, saveDraft, setSchema, sweepExpired,
+  verifySitePassword, type Deps,
+} from "./services";
+import { generatePassword, normalizePassword, verifyPasswordHash, hashPassword, CODE_PATTERN, generatePreviewCode } from "./crypto";
+import { slugify, validateSlug, withRandomSuffix } from "./slug";
+
+const DAY = 24 * 60 * 60 * 1000;
+let clock = new Date("2026-11-24T10:00:00Z");
+let deps: Deps;
+beforeEach(() => {
+  clock = new Date("2026-11-24T10:00:00Z");
+  deps = { store: createMemoryStore(), rootDomain: "spletne.com", codePepper: "p".repeat(32), now: () => clock };
+});
+const advance = (ms: number) => { clock = new Date(clock.getTime() + ms); };
+const make = (slug = "acme") =>
+  createSite(deps, { slug, businessName: "Acme d.o.o.", contactEmail: "Owner@Acme.si" });
+
+describe("crypto + slug helpers", () => {
+  it("hashes and verifies passwords, normalizing input", async () => {
+    const h = await hashPassword("abcd-efgh");
+    expect(await verifyPasswordHash("abcd-efgh", h)).toBe(true);
+    expect(await verifyPasswordHash("nope", h)).toBe(false);
+    expect(await verifyPasswordHash("x", "garbage")).toBe(false);
+    expect(normalizePassword(" ABCD-efgh  ")).toBe("abcdefgh");
+    expect(generatePassword()).toMatch(/^([a-z2-9]{4}-){3}[a-z2-9]{4}$/);
+  });
+
+  it("generates codes the marketing form accepts", () => {
+    for (let i = 0; i < 200; i++) expect(generatePreviewCode()).toMatch(CODE_PATTERN);
+  });
+
+  it("validates, slugifies and reserves slugs", () => {
+    expect(validateSlug("kavarna-cebelica")).toBeNull();
+    for (const bad of ["www", "app", "-x", "x-", "A", "a--b", "a_b", ""]) expect(validateSlug(bad)).not.toBeNull();
+    expect(slugify("Kavarna Čebelica d.o.o.")).toBe("kavarna-cebelica-d-o-o");
+    expect(withRandomSuffix("acme")).toMatch(/^acme-[a-z2-9]{4}$/);
+  });
+});
+
+describe("createSite", () => {
+  it("stores only hashes, host and a 14-day expiry", async () => {
+    const { site, password, code, apiToken } = await make();
+    expect(site.host).toBe("acme.spletne.com");
+    expect(site.contactEmail).toBe("owner@acme.si");
+    expect(site.expiresAt.getTime() - site.createdAt.getTime()).toBe(PREVIEW_DAYS * DAY);
+    const stored = JSON.stringify(site);
+    for (const secret of [password, code, apiToken]) expect(stored).not.toContain(secret);
+  });
+
+  it("rejects reserved and duplicate slugs", async () => {
+    await expect(make("www")).rejects.toThrow(/reserved/);
+    await make();
+    await expect(make()).rejects.toThrow(/Duplicate/);
+  });
+});
+
+describe("verifySitePassword", () => {
+  const attempt = (c: Awaited<ReturnType<typeof make>>, password: string, over = {}) =>
+    verifySitePassword(deps, { token: c.apiToken, host: c.site.host, password, ip: "1.1.1.1", ...over });
+
+  it("accepts the right password (any casing/dashes) and caps session at expiry", async () => {
+    const c = await make();
+    const r = await attempt(c, c.password.toUpperCase().replaceAll("-", " "));
+    expect(r).toEqual({ ok: true, siteId: c.site.id, notAfter: Math.floor(c.site.expiresAt.getTime() / 1000) });
+  });
+
+  it("rejects wrong password, wrong token and a token used on another host the same way", async () => {
+    const c = await make();
+    const other = await make("other");
+    expect(await attempt(c, "wrong")).toEqual({ ok: false, reason: "invalid" });
+    expect(await attempt(c, c.password, { token: "spl_bogus" })).toEqual({ ok: false, reason: "invalid" });
+    expect(await attempt(c, c.password, { host: other.site.host })).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("locks an ip after repeated failures, even for the right password, then recovers", async () => {
+    const c = await make();
+    for (let i = 0; i < LOCKOUT.maxFailures; i++) await attempt(c, "wrong");
+    const locked = await attempt(c, c.password);
+    expect(locked).toMatchObject({ ok: false, reason: "locked" });
+    expect(await attempt(c, c.password, { ip: "9.9.9.9" })).toMatchObject({ ok: true }); // other ip unaffected
+    advance(LOCKOUT.windowMs + 1000);
+    expect(await attempt(c, c.password)).toMatchObject({ ok: true });
+  });
+
+  it("reports expired after expiry, and after rotation the old password dies", async () => {
+    const c = await make();
+    const fresh = await rotatePassword(deps, "acme");
+    expect(await attempt(c, c.password)).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await attempt(c, fresh)).toMatchObject({ ok: true });
+    advance(PREVIEW_DAYS * DAY + 1);
+    expect(await attempt(c, fresh)).toEqual({ ok: false, reason: "expired" });
+  });
+});
+
+describe("resolvePreviewCode", () => {
+  it("resolves a valid code to the host, ignoring case/spacing", async () => {
+    const c = await make();
+    expect(await resolvePreviewCode(deps, { code: ` ${c.code.toLowerCase()} `, ip: "2.2.2.2" })).toEqual({ found: true, host: "acme.spletne.com" });
+  });
+
+  it("returns an identical miss for bad format and unknown code, then rate-limits", async () => {
+    await make();
+    expect(await resolvePreviewCode(deps, { code: "!!", ip: "3.3.3.3" })).toEqual({ found: false });
+    expect(await resolvePreviewCode(deps, { code: "AAAAAA", ip: "3.3.3.3" })).toEqual({ found: false });
+    for (let i = 0; i < CODE_LOCKOUT.maxFailures; i++) await resolvePreviewCode(deps, { code: "AAAAAA", ip: "3.3.3.3" });
+    expect(await resolvePreviewCode(deps, { code: "AAAAAA", ip: "3.3.3.3" })).toMatchObject({ found: false, limited: true });
+  });
+
+  it("does not resolve drafts or deleted sites", async () => {
+    const d = await createSite(deps, { slug: "drafty", businessName: "D", contactEmail: "d@d.si", status: "draft" });
+    expect(await resolvePreviewCode(deps, { code: d.code, ip: "4.4.4.4" })).toEqual({ found: false });
+  });
+});
+
+describe("lifecycle", () => {
+  it("expires at day 14, tears down after grace, and extending revives", async () => {
+    await make();
+    advance(PREVIEW_DAYS * DAY + 1);
+    expect(await sweepExpired(deps)).toEqual({ expired: ["acme"], toTeardown: [] });
+    expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("expired");
+    expect(await sweepExpired(deps)).toEqual({ expired: [], toTeardown: [] }); // idempotent
+
+    await extendSite(deps, "acme");
+    expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("live");
+
+    advance((PREVIEW_DAYS + GRACE_DAYS) * DAY + DAY);
+    expect((await sweepExpired(deps)).toTeardown).toEqual(["acme"]);
+    await markDeleted(deps, "acme");
+    expect((await sweepExpired(deps)).toTeardown).toEqual([]);
+  });
+});
+
+describe("content", () => {
+  it("syncs schema, drafts, publishes, and scopes reads to the site token", async () => {
+    const a = await make();
+    const b = await make("other");
+    await setSchema(deps, "acme", { type: "object" }, { hero: "Pozdravljeni" });
+    expect(await readPublished(deps, { token: a.apiToken, slug: "acme" })).toEqual({ values: null });
+
+    await saveDraft(deps, "acme", { hero: "Novo" }, "partner@spletne.com");
+    expect(await readPublished(deps, { token: a.apiToken, slug: "acme" })).toEqual({ values: null }); // draft not live
+    await publish(deps, "acme", "partner@spletne.com");
+    expect(await readPublished(deps, { token: a.apiToken, slug: "acme" })).toEqual({ values: { hero: "Novo" } });
+
+    expect(await readPublished(deps, { token: b.apiToken, slug: "acme" })).toBeNull();
+    await setSchema(deps, "acme", { type: "object", v: 2 }, { hero: "Default" }); // resync keeps edits
+    expect((await deps.store.getContent("acme"))?.draft).toEqual({ hero: "Novo" });
+  });
+});

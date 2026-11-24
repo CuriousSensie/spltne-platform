@@ -1,0 +1,108 @@
+import { MongoClient, MongoServerError, type Collection, type Db } from "mongodb";
+import { DuplicateError, type AdminRecord, type ContentRecord, type SiteRecord, type Store } from "./types";
+
+type Doc<T extends { id: string }> = Omit<T, "id"> & { _id: string };
+type ContentDoc = Omit<ContentRecord, "slug"> & { _id: string };
+type AttemptDoc = { key: string; at: Date };
+
+const toDoc = <T extends { id: string }>({ id, ...rest }: T): Doc<T> => ({ _id: id, ...rest }) as unknown as Doc<T>;
+const fromDoc = <T extends { id: string }>({ _id, ...rest }: Doc<T>): T => ({ id: _id, ...rest }) as unknown as T;
+
+function mapDuplicate(error: unknown): never {
+  if (error instanceof MongoServerError && error.code === 11000) {
+    const field = Object.keys(error.keyPattern ?? {})[0] ?? "key";
+    throw new DuplicateError(field);
+  }
+  throw error;
+}
+
+export interface MongoHandle {
+  store: Store;
+  db: Db;
+  close(): Promise<void>;
+}
+
+export async function createMongoStore(uri: string, dbName: string): Promise<MongoHandle> {
+  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10_000 });
+  await client.connect();
+  const db = client.db(dbName);
+  const sites: Collection<Doc<SiteRecord>> = db.collection("sites");
+  const content: Collection<ContentDoc> = db.collection("content");
+  const attempts: Collection<AttemptDoc> = db.collection("attempts");
+  const admins: Collection<Doc<AdminRecord>> = db.collection("admins");
+
+  await Promise.all([
+    sites.createIndex({ slug: 1 }, { unique: true }),
+    sites.createIndex({ host: 1 }, { unique: true }),
+    sites.createIndex({ codeHash: 1 }, { unique: true }),
+    sites.createIndex({ apiTokenHash: 1 }, { unique: true }),
+    sites.createIndex({ status: 1, expiresAt: 1 }),
+    attempts.createIndex({ key: 1, at: -1 }),
+    // Failure records are only useful for the lockout window; Mongo reaps them.
+    attempts.createIndex({ at: 1 }, { expireAfterSeconds: 24 * 60 * 60 }),
+    admins.createIndex({ email: 1 }, { unique: true }),
+  ]);
+
+  const one = async (filter: Partial<Doc<SiteRecord>>) => {
+    const d = await sites.findOne(filter as never);
+    return d ? fromDoc<SiteRecord>(d) : null;
+  };
+
+  const store: Store = {
+    getSiteBySlug: (slug) => one({ slug }),
+    getSiteByTokenHash: (apiTokenHash) => one({ apiTokenHash }),
+    getSiteByCodeHash: (codeHash) => one({ codeHash }),
+    async insertSite(site) {
+      try { await sites.insertOne(toDoc(site) as never); } catch (e) { mapDuplicate(e); }
+    },
+    async updateSite(slug, patch) {
+      const r = await sites.updateOne({ slug }, { $set: patch as never });
+      return r.matchedCount === 1;
+    },
+    async listSites() {
+      const docs = await sites.find().sort({ createdAt: -1 }).toArray();
+      return docs.map((d) => fromDoc<SiteRecord>(d));
+    },
+    async recordFailure(key, at) { await attempts.insertOne({ key, at }); },
+    async countFailures(key, since) {
+      const [count, last] = await Promise.all([
+        attempts.countDocuments({ key, at: { $gte: since } }),
+        attempts.find({ key, at: { $gte: since } }).sort({ at: -1 }).limit(1).next(),
+      ]);
+      return { count, last: last?.at ?? null };
+    },
+    async clearFailures(key) { await attempts.deleteMany({ key }); },
+    async getContent(slug) {
+      const d = await content.findOne({ _id: slug });
+      return d ? ({ ...d, slug: d._id } as ContentRecord) : null;
+    },
+    async upsertContent(slug, patch) {
+      await content.updateOne(
+        { _id: slug },
+        {
+          $set: patch as never,
+          $setOnInsert: {
+            ...(patch.schemaJson ? {} : { schemaJson: {} }),
+            ...(patch.defaults !== undefined ? {} : { defaults: null }),
+            ...(patch.draft !== undefined ? {} : { draft: null }),
+            ...(patch.published !== undefined ? {} : { published: null }),
+            ...(patch.publishedAt !== undefined ? {} : { publishedAt: null }),
+            ...(patch.updatedAt ? {} : { updatedAt: new Date() }),
+            ...(patch.updatedBy ? {} : { updatedBy: "system" }),
+          } as never,
+        },
+        { upsert: true },
+      );
+    },
+    async deleteContent(slug) { await content.deleteOne({ _id: slug }); },
+    async getAdminByEmail(email) {
+      const d = await admins.findOne({ email });
+      return d ? fromDoc<AdminRecord>(d) : null;
+    },
+    async insertAdmin(admin) {
+      try { await admins.insertOne(toDoc(admin) as never); } catch (e) { mapDuplicate(e); }
+    },
+  };
+
+  return { store, db, close: () => client.close() };
+}

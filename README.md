@@ -1,0 +1,45 @@
+# spletne-platform
+
+Password-protected, bot-hostile preview sites for Spletne.com, with text the partner edits in an admin.
+
+```
+spletne.com (../site)      app.spletne.com (apps/admin)          <slug>.spletne.com (sites/*)
+ code form  ───────────▶   code → host, password check,   ◀────   one Vercel project per site,
+                           content API, partner UI, cron          gate + content from the admin
+```
+
+| Path | What |
+|---|---|
+| `packages/guard` | `proxy.ts` factory + password gate: nothing is served before login (pages, `_next/static`, assets, server actions), host-bound signed sessions, noindex/no-store headers, deny-all `robots.txt` naming AI crawlers, Turnstile hook |
+| `packages/content` | `defineContent` (zod → JSON Schema for the admin form), `resolveContent`, content client, JSX hard-coded-text linter |
+| `apps/admin` | Mongo-backed control plane: password verify, code resolve, content API, partner UI (sites, access, text editor, publish), lifecycle cron |
+| `templates/scaffold` | what every new site starts from |
+| `tools/cli` | `spletne new-site / sync-schema / lint / teardown / create-admin` |
+| `e2e` | `pnpm e2e`: whole system on localhost with a real browser (43 checks) |
+
+## Everyday use
+```
+pnpm install
+export ADMIN_URL=https://app.spletne.com ADMIN_API_KEY=...
+pnpm --filter @spletne/cli spletne new-site kavarna-cebelica --name "Kavarna Čebelica" --email lastnik@x.si --vercel
+#  → build the design in sites/kavarna-cebelica/src, ALL visible text in src/content.ts
+pnpm --filter @spletne/cli spletne lint kavarna-cebelica       # fails on hard-coded text in JSX
+pnpm --filter @spletne/cli spletne sync-schema kavarna-cebelica
+#  → partner edits text in the admin; "Pošlji dostop stranki" rotates + emails password and code
+```
+Rules for generated sites (put these in the generation prompt): no string literals in JSX, every string/alt/meta comes from `getContent()`; keep images behind the gate (not in `public/`).
+
+## Checks
+`pnpm test` (unit), `pnpm typecheck`, `pnpm e2e`. Real-Mongo contract tests run when `MONGO_TEST_URI` is set.
+
+## Deploying (not done from this repo yet)
+1. **Vercel DNS**: copy every existing DNS record (especially MX/SPF/DKIM for info@spletne.com) into Vercel, then switch nameservers at Spaceship. Add `*.spletne.com` to a project.
+2. **Admin**: Vercel project with root `apps/admin`, env from `apps/admin/.env.example`, domain `app.spletne.com`. `vercel.json` already schedules the daily lifecycle cron.
+3. **spletne.com** project: add `CONTROL_PLANE_URL=https://app.spletne.com` and `MARKETING_API_KEY` (same as admin).
+4. **Per site**: `new-site --vercel` creates the project (root `sites/<slug>`, “include source files outside root”), env and domain. Needs `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_GIT_REPO`.
+5. Vercel Firewall on each preview project: enable Bot Protection and the AI Bots ruleset, add a rate-limit rule on `POST /gate`.
+6. Create the first partner login: `spletne create-admin partner@spletne.com`.
+
+## Limits worth knowing
+- Nothing stops a logged-in human from screenshotting, or an agent driving a browser after being handed the password. The gate, lockouts, bot rules and expiry make that costly and traceable, not impossible.
+- Vercel API calls in `tools/cli/src/vercel.ts` and `apps/admin/src/lib/vercel.ts` follow the REST docs but have not run against a real team.
