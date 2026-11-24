@@ -41,7 +41,7 @@ DNS stays at Spaceship (no nameserver move, so email records are untouched):
 2. **Resend**: add and verify `spletne.com` in Resend (it gives DKIM/SPF records to add at Spaceship), create an API key.
 3. **Admin**: Vercel project, root `apps/admin`, env from `apps/admin/.env.example`, domain `app.spletne.com`.
 4. **spletne.com** project: add `CONTROL_PLANE_URL=https://app.spletne.com` and `MARKETING_API_KEY` (same as admin).
-5. **Per site**: `new-site --vercel` creates the project (root `sites/<slug>`), env and the `<slug>.spletne.com` domain. Needs `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_GIT_REPO`. Commit `pnpm-lock.yaml` with the new site.
+5. **Per site**: `new-site --vercel` creates the project (root `sites/<slug>`), env and the `<slug>.spletne.com` domain. Needs `VC_TOKEN`, `VC_TEAM_ID`, `VC_GIT_REPO`. Commit `pnpm-lock.yaml` with the new site.
 6. Vercel Firewall on each preview project: Bot Protection, AI Bots ruleset (deny), rate-limit rule on `POST /gate`.
 7. First partner login: `spletne create-admin partner@spletne.com`.
 

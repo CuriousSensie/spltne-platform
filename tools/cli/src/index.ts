@@ -18,7 +18,7 @@ const USAGE = `spletne <command>
   lint <slug>               fail on hard-coded visible text in JSX
   teardown <slug> --yes     delete Vercel project + mark deleted + remove folder
   create-admin <email>      create a partner login (password printed once)
-Env: ADMIN_URL, ADMIN_API_KEY, [VERCEL_TOKEN, VERCEL_TEAM_ID, VERCEL_GIT_REPO]`;
+Env: ADMIN_URL, ADMIN_API_KEY, [VC_TOKEN, VC_TEAM_ID, VC_GIT_REPO]`;
 
 function needSlug(slug: string | undefined): string {
   if (!slug || !SLUG_RE.test(slug)) throw new Error(`Provide a valid slug (got "${slug ?? ""}")`);

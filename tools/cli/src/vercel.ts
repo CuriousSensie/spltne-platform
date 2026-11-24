@@ -11,8 +11,8 @@ export interface VercelConfig {
 }
 
 export function vercelConfig(env = process.env): VercelConfig {
-  if (!env.VERCEL_TOKEN) throw new Error("VERCEL_TOKEN is not set");
-  return { token: env.VERCEL_TOKEN, teamId: env.VERCEL_TEAM_ID, gitRepo: env.VERCEL_GIT_REPO };
+  if (!env.VC_TOKEN) throw new Error("VC_TOKEN is not set");
+  return { token: env.VC_TOKEN, teamId: env.VC_TEAM_ID, gitRepo: env.VC_GIT_REPO };
 }
 
 async function call<T>(cfg: VercelConfig, method: string, path: string, body?: unknown, fetchImpl: typeof fetch = fetch): Promise<T> {
