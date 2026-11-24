@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMemoryStore } from "./memory-store";
 import { createMongoStore, type MongoHandle } from "./mongo-store";
-import { createSite, extendSite, resolvePreviewCode, sweepExpired, verifySitePassword, type Deps } from "./services";
+import { createSite, extendSite, resolvePreviewCode, effectiveStatus, verifySitePassword, type Deps } from "./services";
 import { DuplicateError, type Store } from "./types";
 
 /** The same behaviour must hold for the in-memory store and the real Mongo implementation. */
@@ -34,12 +34,12 @@ function contract(name: string, make: () => Promise<{ store: Store; close?: () =
       expect(await resolvePreviewCode(deps, { code: c.code, ip: "6.6.6.6" })).toEqual({ found: true, host: "bravo.spletne.com" });
     });
 
-    it("sweeps expired sites and extends them", async () => {
+    it("expires by date and extends", async () => {
       await createSite(deps, { slug: "charlie", businessName: "C", contactEmail: "c@c.si" });
-      const later = { ...deps, now: () => new Date(Date.now() + 15 * 24 * 3600 * 1000) };
-      expect((await sweepExpired(later)).expired).toContain("charlie");
-      await extendSite(later, "charlie");
-      expect((await store.getSiteBySlug("charlie"))?.status).toBe("live");
+      const later = new Date(Date.now() + 15 * 24 * 3600 * 1000);
+      expect(effectiveStatus((await store.getSiteBySlug("charlie"))!, later)).toBe("expired");
+      await extendSite({ ...deps, now: () => later }, "charlie");
+      expect(effectiveStatus((await store.getSiteBySlug("charlie"))!, later)).toBe("live");
     });
 
     it("upserts content without clobbering unrelated fields", async () => {

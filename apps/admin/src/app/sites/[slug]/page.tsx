@@ -4,6 +4,7 @@ import { disable, extend } from "@/actions";
 import { AccessPanel } from "@/components/access-panel";
 import { requireAdmin } from "@/lib/admin-session";
 import { getDeps } from "@/lib/runtime";
+import { effectiveStatus } from "@/lib/services";
 
 export const dynamic = "force-dynamic";
 const fmt = new Intl.DateTimeFormat("sl-SI", { dateStyle: "long", timeStyle: "short" });
@@ -21,7 +22,7 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
       <h1>{site.businessName}</h1>
       <p>
         <a href={`https://${site.host}`} target="_blank" rel="noreferrer">{site.host}</a>{" "}
-        <span className="badge">{site.status}</span>
+        <span className="badge">{effectiveStatus(site)}</span>
       </p>
       <p>Stranka: {site.contactEmail}<br />Poteče: {fmt.format(site.expiresAt)}</p>
       <div className="row">

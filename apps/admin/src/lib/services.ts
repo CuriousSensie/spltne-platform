@@ -12,10 +12,9 @@ import {
   verifyPasswordHash,
 } from "./crypto";
 import { hostFor, validateSlug } from "./slug";
-import { DuplicateError, type SiteRecord, type Store } from "./types";
+import { DuplicateError, type SiteRecord, type SiteStatus, type Store } from "./types";
 
 export const PREVIEW_DAYS = 14;
-export const GRACE_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** 5 failures per (site, ip) in 15 minutes locks that ip out for the rest of the window. */
@@ -178,35 +177,18 @@ export async function extendSite(deps: Deps, slug: string, days = PREVIEW_DAYS):
   return expiresAt;
 }
 
-// ---------- lifecycle ----------
-
-export interface SweepResult {
-  expired: string[];
-  toTeardown: string[];
-}
+// ---------- lifecycle (manual: extend / disable / teardown) ----------
 
 /**
- * Day 14: lock (status=expired). After the grace period: mark deleted and
- * return the slugs whose Vercel project must be torn down by the caller.
- * Marking `deleted` only after teardown succeeds is the caller's job via
- * `markDeleted`, so a failed teardown is retried on the next run.
+ * A preview locks itself at `expiresAt` (login refuses, sessions end), so the
+ * stored status can lag behind. This is what the UI should show.
  */
-export async function sweepExpired(deps: Deps): Promise<SweepResult> {
-  const now = nowOf(deps);
-  const result: SweepResult = { expired: [], toTeardown: [] };
-  for (const site of await deps.store.listSites()) {
-    if (site.status === "deleted") continue;
-    const graceEnds = site.expiresAt.getTime() + GRACE_DAYS * DAY_MS;
-    if (now.getTime() >= graceEnds) {
-      result.toTeardown.push(site.slug);
-    } else if (site.expiresAt <= now && site.status !== "expired") {
-      await deps.store.updateSite(site.slug, { status: "expired" });
-      result.expired.push(site.slug);
-    }
-  }
-  return result;
+export function effectiveStatus(site: Pick<SiteRecord, "status" | "expiresAt">, now: Date = new Date()): SiteStatus {
+  if (site.status === "live" && site.expiresAt <= now) return "expired";
+  return site.status;
 }
 
+/** Called after the Vercel project was removed (see the `teardown` CLI command). */
 export async function markDeleted(deps: Deps, slug: string): Promise<void> {
   await deps.store.updateSite(slug, { status: "deleted" });
   await deps.store.deleteContent(slug);

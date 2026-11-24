@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryStore } from "./memory-store";
 import {
-  CODE_LOCKOUT, GRACE_DAYS, LOCKOUT, PREVIEW_DAYS, createSite, extendSite, markDeleted, publish,
-  readPublished, resolvePreviewCode, rotatePassword, saveDraft, setSchema, sweepExpired,
+  CODE_LOCKOUT, LOCKOUT, PREVIEW_DAYS, createSite, extendSite, markDeleted, publish,
+  readPublished, resolvePreviewCode, rotatePassword, saveDraft, setSchema, effectiveStatus,
   verifySitePassword, type Deps,
 } from "./services";
 import { generatePassword, normalizePassword, verifyPasswordHash, hashPassword, CODE_PATTERN, generatePreviewCode } from "./crypto";
@@ -117,20 +117,25 @@ describe("resolvePreviewCode", () => {
 });
 
 describe("lifecycle", () => {
-  it("expires at day 14, tears down after grace, and extending revives", async () => {
+  it("shows expired from day 14 without any job, and extending revives", async () => {
     await make();
+    const site = (await deps.store.getSiteBySlug("acme"))!;
+    expect(effectiveStatus(site, clock)).toBe("live");
     advance(PREVIEW_DAYS * DAY + 1);
-    expect(await sweepExpired(deps)).toEqual({ expired: ["acme"], toTeardown: [] });
-    expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("expired");
-    expect(await sweepExpired(deps)).toEqual({ expired: [], toTeardown: [] }); // idempotent
-
+    expect(effectiveStatus(site, clock)).toBe("expired");
     await extendSite(deps, "acme");
-    expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("live");
+    const revived = (await deps.store.getSiteBySlug("acme"))!;
+    expect(effectiveStatus(revived, clock)).toBe("live");
+    expect(revived.expiresAt.getTime()).toBe(clock.getTime() + PREVIEW_DAYS * DAY);
+  });
 
-    advance((PREVIEW_DAYS + GRACE_DAYS) * DAY + DAY);
-    expect((await sweepExpired(deps)).toTeardown).toEqual(["acme"]);
+  it("teardown marks the site deleted and drops its content", async () => {
+    await make();
+    await setSchema(deps, "acme", { type: "object" }, {});
     await markDeleted(deps, "acme");
-    expect((await sweepExpired(deps)).toTeardown).toEqual([]);
+    expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("deleted");
+    expect(await deps.store.getContent("acme")).toBeNull();
+    expect(effectiveStatus((await deps.store.getSiteBySlug("acme"))!, clock)).toBe("deleted");
   });
 });
 

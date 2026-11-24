@@ -1,21 +1,25 @@
-import nodemailer, { type Transporter } from "nodemailer";
-
-let transporter: Transporter | undefined;
-
-export function smtpConfigured(): boolean {
-  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && process.env.MAIL_FROM);
+/** Transactional email through Resend's HTTP API (no SDK needed). */
+export function emailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
 }
 
-export async function sendMail(input: { to: string; subject: string; text: string }): Promise<void> {
-  if (!smtpConfigured()) throw new Error("SMTP is not configured (SMTP_HOST/USER/PASS, MAIL_FROM)");
-  const port = Number(process.env.SMTP_PORT ?? 587);
-  transporter ??= nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+export async function sendMail(
+  input: { to: string; subject: string; text: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const key = process.env.RESEND_API_KEY;
+  const from = process.env.MAIL_FROM;
+  if (!key || !from) throw new Error("Email is not configured (RESEND_API_KEY, MAIL_FROM)");
+  const res = await fetchImpl("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to: [input.to], subject: input.subject, text: input.text }),
+    signal: AbortSignal.timeout(10_000),
   });
-  await transporter.sendMail({ from: process.env.MAIL_FROM, ...input });
+  if (!res.ok) {
+    const detail = ((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? `HTTP ${res.status}`;
+    throw new Error(`Resend rejected the email: ${detail}`);
+  }
 }
 
 export function accessEmail(input: { businessName: string; host: string; password: string; code: string }) {

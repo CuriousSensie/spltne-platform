@@ -110,7 +110,10 @@ async function main(): Promise<void> {
 
   if (existsSync(join(ROOT, "sites", SLUG))) rmSync(join(ROOT, "sites", SLUG), { recursive: true });
 
-  // 1. admin app
+  // 1. admin app (always built fresh so the run never tests a stale build)
+  const adminBuild = await runToEnd("pnpm", ["exec", "next", "build"], join(ROOT, "apps/admin"), env);
+  check("admin builds", adminBuild.code === 0, adminBuild.out.slice(-600));
+  if (adminBuild.code !== 0) throw new Error("admin build failed");
   run("pnpm", ["exec", "next", "start", "-p", String(ADMIN_PORT)], join(ROOT, "apps/admin"), env, "admin");
   await waitFor(ADMIN_PORT, "/login");
   check("admin app starts", true);
@@ -224,7 +227,7 @@ async function main(): Promise<void> {
     const text = await p.locator(".msg").last().innerText();
     const newPw = text.match(/Geslo:\s*(\S+)/)?.[1] ?? "";
     const newCode = text.match(/Koda:\s*(\S+)/)?.[1] ?? "";
-    check("send-access rotates and shows credentials once (no SMTP -> reports it)", newPw.length > 10 && newPw !== password && text.includes("Koda:"), text);
+    check("send-access rotates and shows credentials once (no email configured -> reports it)", newPw.length > 10 && newPw !== password && text.includes("Koda:"), text);
     const oldPw = await post(password, "9.9.9.4");
     check("old password dies after rotation", oldPw.status === 401, `${oldPw.status}`);
 

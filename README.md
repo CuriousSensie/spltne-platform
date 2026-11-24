@@ -5,17 +5,17 @@ Password-protected, bot-hostile preview sites for Spletne.com, with text the par
 ```
 spletne.com (../site)      app.spletne.com (apps/admin)          <slug>.spletne.com (sites/*)
  code form  ───────────▶   code → host, password check,   ◀────   one Vercel project per site,
-                           content API, partner UI, cron          gate + content from the admin
+                           content API, partner UI                gate + content from the admin
 ```
 
 | Path | What |
 |---|---|
 | `packages/guard` | `proxy.ts` factory + password gate: nothing is served before login (pages, `_next/static`, assets, server actions), host-bound signed sessions, noindex/no-store headers, deny-all `robots.txt` naming AI crawlers, Turnstile hook |
 | `packages/content` | `defineContent` (zod → JSON Schema for the admin form), `resolveContent`, content client, JSX hard-coded-text linter |
-| `apps/admin` | Mongo-backed control plane: password verify, code resolve, content API, partner UI (sites, access, text editor, publish), lifecycle cron |
+| `apps/admin` | Mongo-backed control plane: password verify, code resolve, content API, partner UI (sites, access, text editor, publish); emails via Resend |
 | `templates/scaffold` | what every new site starts from |
 | `tools/cli` | `spletne new-site / sync-schema / lint / teardown / create-admin` |
-| `e2e` | `pnpm e2e`: whole system on localhost with a real browser (43 checks) |
+| `e2e` | `pnpm e2e`: whole system on localhost with a real browser (43 checks, `E2E_MONGO=1` runs it against Atlas in a throwaway db) |
 
 ## Everyday use
 ```
@@ -32,13 +32,18 @@ Rules for generated sites (put these in the generation prompt): no string litera
 ## Checks
 `pnpm test` (unit), `pnpm typecheck`, `pnpm e2e`. Real-Mongo contract tests run when `MONGO_TEST_URI` is set.
 
-## Deploying (not done from this repo yet)
-1. **Vercel DNS**: copy every existing DNS record (especially MX/SPF/DKIM for info@spletne.com) into Vercel, then switch nameservers at Spaceship. Add `*.spletne.com` to a project.
-2. **Admin**: Vercel project with root `apps/admin`, env from `apps/admin/.env.example`, domain `app.spletne.com`. `vercel.json` already schedules the daily lifecycle cron.
-3. **spletne.com** project: add `CONTROL_PLANE_URL=https://app.spletne.com` and `MARKETING_API_KEY` (same as admin).
-4. **Per site**: `new-site --vercel` creates the project (root `sites/<slug>`, “include source files outside root”), env and domain. Needs `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_GIT_REPO`.
-5. Vercel Firewall on each preview project: enable Bot Protection and the AI Bots ruleset, add a rate-limit rule on `POST /gate`.
-6. Create the first partner login: `spletne create-admin partner@spletne.com`.
+## Lifecycle (manual)
+A preview locks itself at its expiry date (login is refused, sessions end), no job needed. The partner extends or disables it in the admin. To remove a site for good: `spletne teardown <slug> --yes` (deletes the Vercel project, marks it deleted, removes the folder).
+
+## Deploying
+DNS stays at Spaceship (no nameserver move, so email records are untouched):
+1. **DNS**: add CNAME `app` and a wildcard CNAME `*` pointing at the target Vercel shows when you add `app.spletne.com`. Existing `www`, `@` and MX records stay as they are.
+2. **Resend**: add and verify `spletne.com` in Resend (it gives DKIM/SPF records to add at Spaceship), create an API key.
+3. **Admin**: Vercel project, root `apps/admin`, env from `apps/admin/.env.example`, domain `app.spletne.com`.
+4. **spletne.com** project: add `CONTROL_PLANE_URL=https://app.spletne.com` and `MARKETING_API_KEY` (same as admin).
+5. **Per site**: `new-site --vercel` creates the project (root `sites/<slug>`), env and the `<slug>.spletne.com` domain. Needs `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_GIT_REPO`. Commit `pnpm-lock.yaml` with the new site.
+6. Vercel Firewall on each preview project: Bot Protection, AI Bots ruleset (deny), rate-limit rule on `POST /gate`.
+7. First partner login: `spletne create-admin partner@spletne.com`.
 
 ## Limits worth knowing
 - Nothing stops a logged-in human from screenshotting, or an agent driving a browser after being handed the password. The gate, lockouts, bot rules and expiry make that costly and traceable, not impossible.

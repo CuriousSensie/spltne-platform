@@ -2,6 +2,7 @@ import Link from "next/link";
 import { logout } from "@/actions";
 import { requireAdmin } from "@/lib/admin-session";
 import { getDeps } from "@/lib/runtime";
+import { effectiveStatus } from "@/lib/services";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export default async function Home() {
             <tr key={s.slug}>
               <td><Link href={`/sites/${s.slug}`}>{s.businessName}</Link></td>
               <td>{s.host}</td>
-              <td><span className="badge">{s.status}</span></td>
+              <td><span className="badge">{effectiveStatus(s)}</span></td>
               <td>{fmt.format(s.expiresAt)}</td>
             </tr>
           ))}

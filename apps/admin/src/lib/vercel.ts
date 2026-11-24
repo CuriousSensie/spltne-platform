@@ -1,6 +1,5 @@
 /**
- * Minimal Vercel REST client for project teardown. Only called from the
- * lifecycle cron once a site is past its grace period.
+ * Minimal Vercel REST client for project teardown (`spletne teardown`).
  */
 export async function deleteVercelProject(projectId: string): Promise<void> {
   const token = process.env.VERCEL_TOKEN;

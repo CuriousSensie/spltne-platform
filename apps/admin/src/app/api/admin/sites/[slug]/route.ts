@@ -25,7 +25,7 @@ export async function DELETE(
 
 const Patch = z.object({ vercelProjectId: z.string().min(1).max(100) });
 
-/** Record the Vercel project id after provisioning, so the lifecycle cron can tear it down. */
+/** Record the Vercel project id after provisioning, so `teardown` can delete it later. */
 export async function PATCH(
   request: Request,
   ctx: { params: Promise<{ slug: string }> },
