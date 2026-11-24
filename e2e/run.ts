@@ -222,25 +222,25 @@ async function main(): Promise<void> {
     check("admin login works; list shows the site", await p.getByText("E2E Demo d.o.o.").isVisible());
 
     await p.goto(`${ADMIN_URL}/sites/${SLUG}`);
-    await p.getByRole("button", { name: "Pošlji dostop stranki" }).click();
-    await p.getByText("Geslo:").waitFor({ timeout: 15_000 });
+    await p.getByRole("button", { name: "Send access to client" }).click();
+    await p.getByText("Password:").waitFor({ timeout: 15_000 });
     const text = await p.locator(".msg").last().innerText();
-    const newPw = text.match(/Geslo:\s*(\S+)/)?.[1] ?? "";
-    const newCode = text.match(/Koda:\s*(\S+)/)?.[1] ?? "";
-    check("send-access rotates and shows credentials once (no email configured -> reports it)", newPw.length > 10 && newPw !== password && text.includes("Koda:"), text);
+    const newPw = text.match(/Password:\s*(\S+)/)?.[1] ?? "";
+    const newCode = text.match(/Code:\s*(\S+)/)?.[1] ?? "";
+    check("send-access rotates and shows credentials once (no email configured -> reports it)", newPw.length > 10 && newPw !== password && text.includes("Code:"), text);
     const oldPw = await post(password, "9.9.9.4");
     check("old password dies after rotation", oldPw.status === 401, `${oldPw.status}`);
 
     await p.goto(`${ADMIN_URL}/sites/${SLUG}/content`);
-    const sub = p.getByLabel("Podnaslov");
+    const sub = p.getByLabel("Subtitle");
     await sub.waitFor({ timeout: 10_000 });
     check("editor renders fields from the synced schema", (await sub.inputValue()).startsWith("Tukaj je prostor"));
     await sub.fill("Novo besedilo, ki ga je uredil partner.");
-    await p.getByRole("button", { name: "Dodaj" }).click();
-    await p.getByRole("button", { name: "Objavi" }).click();
+    await p.getByRole("button", { name: "Add" }).click();
+    await p.getByRole("button", { name: "Publish" }).click();
     await p.locator(".msg").first().waitFor({ timeout: 20_000 });
     const msg = await p.locator(".msg").first().innerText();
-    check("publish succeeds and live site is notified", msg.startsWith("Objavljeno. Stran je posodobljena"), msg);
+    check("publish succeeds and live site is notified", msg.startsWith("Published. The live site is updated"), msg);
 
     // client opens the site in a browser, logs in with the new password
     const cp = await (await browser.newContext()).newPage();
@@ -271,21 +271,21 @@ async function main(): Promise<void> {
 
     // a draft that was not published must not be visible
     await p.goto(`${ADMIN_URL}/sites/${SLUG}/content`);
-    await p.getByLabel("Podnaslov").fill("Samo osnutek.");
-    await p.getByRole("button", { name: "Shrani osnutek" }).click();
-    await p.getByText("Osnutek shranjen.").waitFor({ timeout: 10_000 });
+    await p.getByLabel("Subtitle").fill("Samo osnutek.");
+    await p.getByRole("button", { name: "Save draft" }).click();
+    await p.getByText("Draft saved.").waitFor({ timeout: 10_000 });
     await cp.reload();
     check("unpublished draft stays invisible", !(await cp.getByText("Samo osnutek.").isVisible()));
     // invalid content is rejected server-side
     // The textarea's maxlength stops typing; strip it to prove the server enforces the limit itself.
-    await p.getByLabel("Podnaslov").evaluate((el) => el.removeAttribute("maxlength"));
-    await p.getByLabel("Podnaslov").fill("x".repeat(2100));
-    await p.getByRole("button", { name: "Shrani osnutek" }).click();
+    await p.getByLabel("Subtitle").evaluate((el) => el.removeAttribute("maxlength"));
+    await p.getByLabel("Subtitle").fill("x".repeat(2100));
+    await p.getByRole("button", { name: "Save draft" }).click();
     try {
       await p.locator(".msg.err").waitFor({ timeout: 10_000 });
       check("server rejects over-long content", true);
     } catch {
-      check("server rejects over-long content", false, `msgs=${JSON.stringify(await p.locator(".msg").allInnerTexts())} len=${(await p.getByLabel("Podnaslov").inputValue()).length}`);
+      check("server rejects over-long content", false, `msgs=${JSON.stringify(await p.locator(".msg").allInnerTexts())} len=${(await p.getByLabel("Subtitle").inputValue()).length}`);
     }
   } finally {
     await browser.close();

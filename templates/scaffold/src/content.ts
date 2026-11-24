@@ -5,18 +5,18 @@ import { defineContent, image, list, section, text, title } from "@spletne/conte
  * in the admin. No string literals in JSX (checked by `spletne lint`).
  */
 export const content = defineContent(
-  section("Spletna stran", {
-    meta: section("Iskalniki in zavihek", {
-      title: text("Naslov zavihka", { max: 70 }),
-      description: text("Opis", { multiline: true, max: 200 }),
+  section("Website", {
+    meta: section("Search engines & browser tab", {
+      title: text("Tab title", { max: 70 }),
+      description: text("Description", { multiline: true, max: 200 }),
     }),
-    hero: section("Uvod", {
-      title: title("Glavni naslov"),
-      sub: text("Podnaslov", { multiline: true }),
-      cta: text("Gumb", { max: 40 }),
-      photo: image("Slika"),
+    hero: section("Hero", {
+      title: title("Main heading"),
+      sub: text("Subtitle", { multiline: true }),
+      cta: text("Button", { max: 40 }),
+      photo: image("Image"),
     }),
-    features: list("Prednosti", section("Prednost", { name: text("Naslov"), body: text("Opis", { multiline: true }) }), 8),
+    features: list("Features", section("Feature", { name: text("Title"), body: text("Description", { multiline: true }) }), 8),
   }),
   {
     meta: { title: "Ime podjetja", description: "Kratek opis podjetja." },

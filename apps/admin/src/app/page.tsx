@@ -6,7 +6,7 @@ import { effectiveStatus } from "@/lib/services";
 
 export const dynamic = "force-dynamic";
 
-const fmt = new Intl.DateTimeFormat("sl-SI", { dateStyle: "medium" });
+const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
 
 export default async function Home() {
   const admin = await requireAdmin();
@@ -15,11 +15,11 @@ export default async function Home() {
     <main>
       <header className="top">
         <strong>Spletne admin</strong>
-        <form action={logout} className="row"><span>{admin}</span><button className="secondary">Odjava</button></form>
+        <form action={logout} className="row"><span>{admin}</span><button className="secondary">Log out</button></form>
       </header>
-      <h1>Predogledi ({sites.length})</h1>
+      <h1>Previews ({sites.length})</h1>
       <table>
-        <thead><tr><th>Podjetje</th><th>Naslov</th><th>Stanje</th><th>Poteče</th></tr></thead>
+        <thead><tr><th>Business</th><th>Address</th><th>Status</th><th>Expires</th></tr></thead>
         <tbody>
           {sites.map((s) => (
             <tr key={s.slug}>
@@ -29,7 +29,7 @@ export default async function Home() {
               <td>{fmt.format(s.expiresAt)}</td>
             </tr>
           ))}
-          {sites.length === 0 && <tr><td colSpan={4}>Še ni predogledov.</td></tr>}
+          {sites.length === 0 && <tr><td colSpan={4}>No previews yet.</td></tr>}
         </tbody>
       </table>
     </main>

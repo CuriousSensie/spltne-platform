@@ -25,7 +25,7 @@ pnpm --filter @spletne/cli spletne new-site kavarna-cebelica --name "Kavarna Če
 #  → build the design in sites/kavarna-cebelica/src, ALL visible text in src/content.ts
 pnpm --filter @spletne/cli spletne lint kavarna-cebelica       # fails on hard-coded text in JSX
 pnpm --filter @spletne/cli spletne sync-schema kavarna-cebelica
-#  → partner edits text in the admin; "Pošlji dostop stranki" rotates + emails password and code
+#  → partner edits text in the admin; "Send access to client" rotates + emails password and code
 ```
 Rules for generated sites (put these in the generation prompt): no string literals in JSX, every string/alt/meta comes from `getContent()`; keep images behind the gate (not in `public/`).
 

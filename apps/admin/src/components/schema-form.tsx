@@ -28,6 +28,12 @@ export function blank(s: JsonSchema): unknown {
   }
 }
 
+/** Friendly names for the fields of the built-in `title()` and `image()` helpers. */
+const FIELD_LABELS: Record<string, Record<string, string>> = {
+  title: { before: "Text", em: "Highlighted text (italic)", after: "Text after highlight" },
+  image: { src: "Image URL", alt: "Alt text (describes the image)" },
+};
+
 type Props = { schema: JsonSchema; value: unknown; onChange: (v: unknown) => void; name: string };
 
 export function SchemaField({ schema, value, onChange, name }: Props) {
@@ -35,6 +41,7 @@ export function SchemaField({ schema, value, onChange, name }: Props) {
   switch (typeOf(schema)) {
     case "object": {
       const obj = (value ?? {}) as Record<string, unknown>;
+      const friendly = FIELD_LABELS[schema.kind ?? ""] ?? {};
       const required = new Set(schema.required ?? []);
       return (
         <fieldset>
@@ -42,7 +49,7 @@ export function SchemaField({ schema, value, onChange, name }: Props) {
           {Object.entries(schema.properties ?? {}).map(([key, child]) => (
             <SchemaField
               key={key}
-              name={key}
+              name={friendly[key] ?? key}
               schema={child}
               value={obj[key]}
               onChange={(v) => {
@@ -75,11 +82,11 @@ export function SchemaField({ schema, value, onChange, name }: Props) {
               <div className="row">
                 <button type="button" className="secondary" disabled={i === 0} onClick={() => swap(i, i - 1)}>↑</button>
                 <button type="button" className="secondary" disabled={i === arr.length - 1} onClick={() => swap(i, i + 1)}>↓</button>
-                <button type="button" className="secondary" onClick={() => onChange(arr.filter((_, k) => k !== i))}>Odstrani</button>
+                <button type="button" className="secondary" onClick={() => onChange(arr.filter((_, k) => k !== i))}>Remove</button>
               </div>
             </div>
           ))}
-          <button type="button" className="secondary" disabled={full} onClick={() => onChange([...arr, blank(item)])}>+ Dodaj</button>
+          <button type="button" className="secondary" disabled={full} onClick={() => onChange([...arr, blank(item)])}>+ Add</button>
         </fieldset>
       );
     }

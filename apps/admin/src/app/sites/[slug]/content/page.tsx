@@ -15,11 +15,11 @@ export default async function ContentPage({ params }: { params: Promise<{ slug: 
   return (
     <main>
       <p><Link href={`/sites/${slug}`}>← {site.businessName}</Link></p>
-      <h1>Besedila</h1>
+      <h1>Texts</h1>
       {content ? (
         <ContentEditor slug={slug} schema={content.schemaJson} initial={content.draft ?? content.defaults} />
       ) : (
-        <p className="msg">Besedila še niso sinhronizirana. Zaženite sinhronizacijo iz orodja za nove strani.</p>
+        <p className="msg">The texts have not been synced yet. Run `spletne sync-schema` for this site.</p>
       )}
     </main>
   );

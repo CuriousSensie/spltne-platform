@@ -15,7 +15,7 @@ export function ContentEditor({ slug, schema, initial }: { slug: string; schema:
         setResult(await fn(slug, values));
       } catch (error) {
         console.error(error);
-        setResult({ ok: false, message: "Prišlo je do napake. Poskusite znova." });
+        setResult({ ok: false, message: "Something went wrong. Try again." });
       }
     });
 
@@ -25,8 +25,8 @@ export function ContentEditor({ slug, schema, initial }: { slug: string; schema:
       <div className="sticky">
         {result?.message && <p className={`msg ${result.ok ? "" : "err"}`} role="status">{result.message}</p>}
         <div className="row">
-          <button type="button" className="secondary" disabled={pending} onClick={() => run(saveContentDraft)}>Shrani osnutek</button>
-          <button type="button" disabled={pending} onClick={() => run(publishContent)}>{pending ? "…" : "Objavi"}</button>
+          <button type="button" className="secondary" disabled={pending} onClick={() => run(saveContentDraft)}>Save draft</button>
+          <button type="button" disabled={pending} onClick={() => run(publishContent)}>{pending ? "…" : "Publish"}</button>
         </div>
       </div>
     </div>

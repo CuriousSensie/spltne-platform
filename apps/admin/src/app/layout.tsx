@@ -5,7 +5,7 @@ export const metadata = { title: "Spletne admin", robots: { index: false, follow
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="sl">
+    <html lang="en">
       <body>{children}</body>
     </html>
   );
