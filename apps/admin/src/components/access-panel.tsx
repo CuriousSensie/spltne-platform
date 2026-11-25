@@ -37,7 +37,7 @@ export function AccessPanel({ slug }: { slug: string }) {
               aria-describedby="access-password-hint"
             />
             <p id="access-password-hint" className="hint">
-              6 characters is easiest to say on the phone, for example 29GT12. Letters and digits only, not case sensitive.
+              Set the password yourself OR leave empty to generate a password like 29GT12.
             </p>
           </div>
           <p role="alert">The current password stops working immediately. Nothing is emailed; you pass the new one on yourself.</p>
