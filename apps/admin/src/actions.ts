@@ -6,15 +6,14 @@ import { revalidatePath } from "next/cache";
 import { adminCookieName, requireAdmin, secureCookies, signAdminSession } from "@/lib/admin-session";
 import { normalizePassword, verifyPasswordHash, dummyPasswordCheck } from "@/lib/crypto";
 import { validateAgainstSchema } from "@/lib/content-validate";
-import { accessEmail, sendMail } from "@/lib/mailer";
 import { notifySite } from "@/lib/revalidate";
 import { getDeps, requireEnv } from "@/lib/runtime";
 import {
-  LOCKOUT, disableSite, extendSite, publish, rotateCode, rotatePassword, saveDraft,
+  LOCKOUT, disableSite, extendSite, publish, rotatePassword, saveDraft,
 } from "@/lib/services";
 
 export type FormState = { ok: boolean; message?: string; email?: string };
-export type AccessState = FormState & { password?: string; code?: string; host?: string; emailed?: boolean };
+export type AccessState = FormState & { password?: string; host?: string; recordedEmail?: string };
 
 async function clientIp(): Promise<string> {
   const h = await headers();
@@ -70,24 +69,19 @@ export async function disable(slug: string): Promise<void> {
   revalidatePath(`/sites/${slug}`);
 }
 
-/** Rotate password + code, show them once, and email them to the client if SMTP is set up. */
-export async function sendAccess(slug: string, _prev: AccessState): Promise<AccessState> {
+/**
+ * Create or rotate the site's password and show it once, together with the recorded client email.
+ * Nothing is sent: the partner passes the details on. The old password stops working immediately;
+ * the spletne.com preview code is left untouched.
+ */
+export async function generateAccess(slug: string, _prev: AccessState): Promise<AccessState> {
   await requireAdmin();
   const deps = await getDeps();
   const site = await deps.store.getSiteBySlug(slug);
-  if (!site) return { ok: false, message: "Site not found." };
-  const [password, code] = [await rotatePassword(deps, slug), await rotateCode(deps, slug)];
-  let emailed = false;
-  let message: string | undefined;
-  try {
-    await sendMail({ to: site.contactEmail, ...accessEmail({ businessName: site.businessName, host: site.host, password, code }) });
-    emailed = true;
-  } catch (error) {
-    console.error("[admin] access email failed", error);
-    message = `The email could not be sent: ${error instanceof Error ? error.message : "unknown error"}. Send the details to the client manually.`;
-  }
+  if (!site || site.status === "deleted") return { ok: false, message: "Site not found." };
+  const password = await rotatePassword(deps, slug);
   revalidatePath(`/sites/${slug}`);
-  return { ok: true, password, code, host: site.host, emailed, message };
+  return { ok: true, password, host: site.host, recordedEmail: site.contactEmail };
 }
 
 export async function saveContentDraft(slug: string, values: unknown): Promise<FormState> {

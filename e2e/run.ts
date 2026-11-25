@@ -222,21 +222,28 @@ async function main(): Promise<void> {
     check("admin login works; list shows the site", await p.getByText("E2E Demo d.o.o.").isVisible());
 
     await p.goto(`${ADMIN_URL}/sites/${SLUG}`);
-    await p.getByRole("button", { name: "Send access to client" }).click();
-    await p.getByText("Password:").waitFor({ timeout: 15_000 });
-    const text = await p.locator(".msg").last().innerText();
-    const newPw = text.match(/Password:\s*(\S+)/)?.[1] ?? "";
-    const newCode = text.match(/Code:\s*(\S+)/)?.[1] ?? "";
-    check("send-access rotates and shows credentials once (no email configured -> reports it)", newPw.length > 10 && newPw !== password && text.includes("Code:"), text);
+    check("detail page shows the recorded client email", await p.getByText("owner@demo.si").first().isVisible());
+    await p.getByRole("button", { name: "Generate password" }).click();
+    await p.getByRole("button", { name: "Generate new password" }).click();
+    await p.locator(".access-result").waitFor({ timeout: 15_000 });
+    const text = await p.locator(".access-result").innerText();
+    const newPw = text.match(/Password\s*(\S+)/)?.[1] ?? "";
+    check("generate-password rotates, shows the recorded email and password once, sends nothing", newPw.length > 10 && newPw !== password && text.includes("owner@demo.si") && !text.includes("Code"), text);
     const oldPw = await post(password, "9.9.9.4");
     check("old password dies after rotation", oldPw.status === 401, `${oldPw.status}`);
 
+    const openSection = async (name: string) => p.locator(".ed-nav").getByRole("button", { name }).click();
     await p.goto(`${ADMIN_URL}/sites/${SLUG}/content`);
+    await p.locator(".ed-nav").waitFor({ timeout: 10_000 });
+    check("editor shows one section at a time (Subtitle hidden until Hero is opened)", (await p.getByLabel("Subtitle").count()) === 0);
+    await openSection("Hero");
     const sub = p.getByLabel("Subtitle");
     await sub.waitFor({ timeout: 10_000 });
     check("editor renders fields from the synced schema", (await sub.inputValue()).startsWith("Tukaj je prostor"));
     await sub.fill("Novo besedilo, ki ga je uredil partner.");
-    await p.getByRole("button", { name: "Add" }).click();
+    await openSection("Features");
+    await p.getByRole("button", { name: "Add feature" }).click();
+    check("list items collapse into rows and a new one opens for editing", (await p.locator(".item .item-toggle").count()) === 2 && (await p.locator(".item[data-open=true]").count()) === 1);
     await p.getByRole("button", { name: "Publish" }).click();
     await p.locator(".msg").first().waitFor({ timeout: 20_000 });
     const msg = await p.locator(".msg").first().innerText();
@@ -264,13 +271,14 @@ async function main(): Promise<void> {
     await mp.locator("#preview button[type=submit]").click();
     await mp.getByText("Geslo je napačno").waitFor({ timeout: 60_000 });
     check("marketing site: unknown code shows the not-found message", true);
-    await mp.locator('input[name=code]').fill(newCode);
+    await mp.locator('input[name=code]').fill(code);
     await mp.locator("#preview button[type=submit]").click();
     await mp.waitForURL(new RegExp(`^http://${SITE_HOST.replace(".", "\\.")}/gate`), { timeout: 60_000 });
     check("marketing site: valid code redirects to the preview's gate", true);
 
     // a draft that was not published must not be visible
     await p.goto(`${ADMIN_URL}/sites/${SLUG}/content`);
+    await openSection("Hero");
     await p.getByLabel("Subtitle").fill("Samo osnutek.");
     await p.getByRole("button", { name: "Save draft" }).click();
     await p.getByText("Draft saved.").waitFor({ timeout: 10_000 });

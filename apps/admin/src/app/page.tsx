@@ -1,37 +1,39 @@
-import Link from "next/link";
-import { logout } from "@/actions";
 import { requireAdmin } from "@/lib/admin-session";
 import { getDeps } from "@/lib/runtime";
 import { effectiveStatus } from "@/lib/services";
+import { SiteList, type SiteRow } from "@/components/site-list";
+import { Topbar } from "@/components/topbar";
 
 export const dynamic = "force-dynamic";
 
 const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default async function Home() {
   const admin = await requireAdmin();
-  const sites = await (await getDeps()).store.listSites();
+  const sites = (await (await getDeps()).store.listSites()).filter((s) => s.status !== "deleted");
+  const now = new Date();
+  const rows: SiteRow[] = sites.map((s) => ({
+    slug: s.slug,
+    businessName: s.businessName,
+    host: s.host,
+    email: s.contactEmail,
+    status: effectiveStatus(s, now),
+    expires: fmt.format(s.expiresAt),
+    daysLeft: Math.ceil((s.expiresAt.getTime() - now.getTime()) / DAY_MS),
+  }));
   return (
-    <main>
-      <header className="top">
-        <strong>Spletne admin</strong>
-        <form action={logout} className="row"><span>{admin}</span><button className="secondary">Log out</button></form>
-      </header>
-      <h1>Previews ({sites.length})</h1>
-      <table>
-        <thead><tr><th>Business</th><th>Address</th><th>Status</th><th>Expires</th></tr></thead>
-        <tbody>
-          {sites.map((s) => (
-            <tr key={s.slug}>
-              <td><Link href={`/sites/${s.slug}`}>{s.businessName}</Link></td>
-              <td>{s.host}</td>
-              <td><span className="badge">{effectiveStatus(s)}</span></td>
-              <td>{fmt.format(s.expiresAt)}</td>
-            </tr>
-          ))}
-          {sites.length === 0 && <tr><td colSpan={4}>No previews yet.</td></tr>}
-        </tbody>
-      </table>
-    </main>
+    <>
+      <Topbar admin={admin} />
+      <main>
+        <div className="page-head">
+          <div>
+            <h1>Previews</h1>
+            <p className="sub">{rows.length} {rows.length === 1 ? "site" : "sites"}</p>
+          </div>
+        </div>
+        <SiteList rows={rows} />
+      </main>
+    </>
   );
 }

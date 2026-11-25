@@ -15,8 +15,8 @@ export function LoginForm() {
       <label className="f">Password
         <input name="password" type="password" autoComplete="current-password" required />
       </label>
-      {!state.ok && <p className="msg err" role="alert">{state.message}</p>}
-      <button disabled={pending}>{pending ? "…" : "Log in"}</button>
+      {!state.ok && <p className="msg err" role="alert" style={{ marginBottom: "1rem" }}>{state.message}</p>}
+      <button disabled={pending} aria-busy={pending} style={{ width: "100%" }}>{pending ? "Logging in…" : "Log in"}</button>
     </form>
   );
 }
