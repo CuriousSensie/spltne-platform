@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { createGuard, verifyBearer } from "@spletne/guard";
 import { env } from "@/lib/env";
 
@@ -13,6 +13,11 @@ const guard = createGuard({
 });
 
 export async function proxy(request: NextRequest) {
+  // `next dev` only (NODE_ENV is "production" on Vercel and in `next start`), so
+  // designs can be worked on at http://localhost:3000 without the gate.
+  if (process.env.NODE_ENV === "development" && process.env.SITE_DEV_BYPASS === "1") {
+    return NextResponse.next();
+  }
   return guard(request);
 }
 

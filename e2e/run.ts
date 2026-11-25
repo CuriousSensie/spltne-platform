@@ -310,6 +310,8 @@ main()
     }
     const dir = join(ROOT, "sites", SLUG);
     if (existsSync(dir)) rmSync(dir, { recursive: true });
+    // The run's `pnpm install` added the demo site to pnpm-lock.yaml; restore it so the lockfile never gets committed with a ghost site.
+    await runToEnd("pnpm", ["install", "--offline"], ROOT, {});
     console.log(results.join("\n"));
     console.log(`\n${failures === 0 ? "ALL PASSED" : `${failures} FAILED`} (${results.length} checks)`);
     process.exit(failures === 0 ? 0 : 1);
