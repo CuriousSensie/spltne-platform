@@ -65,7 +65,7 @@ async function newSite(slug: string, values: { name?: string; email?: string; ve
     await syncSchema(slug);
     console.log(`Created ${created.host} (expires ${created.expiresAt}). Edit sites/${slug}/src, then \`spletne lint ${slug}\`.`);
     if (values["show-secrets"]) console.log(`password: ${created.password}\ncode: ${created.code}`);
-    else console.log("Open the site in the admin and press “Generate password” to create the client password.");
+    else console.log("Open the site in the admin and press “Set password” to create the client password.");
   } catch (error) {
     // Don't leave a half-created folder behind that blocks a retry.
     await removeDir(dir);

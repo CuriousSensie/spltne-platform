@@ -9,22 +9,46 @@ const INITIAL: AccessState = { ok: true };
 
 export function AccessPanel({ slug }: { slug: string }) {
   const [state, action] = useActionState(generateAccess.bind(null, slug), INITIAL);
-  const [armed, setArmed] = useState(false);
+  // The form stays open while the latest result is the one it was opened on, or an error to fix.
+  const [openedOn, setOpenedOn] = useState<AccessState | null>(null);
+  const [typed, setTyped] = useState("");
+  const open = openedOn !== null && (openedOn === state || !state.ok);
   const link = state.host ? `https://${state.host}` : "";
+  const close = () => { setOpenedOn(null); setTyped(""); };
 
   return (
     <div>
-      {armed ? (
-        <form action={action} className="confirm-box" onSubmit={() => setArmed(false)} onKeyDown={(e) => e.key === "Escape" && setArmed(false)}>
+      {open ? (
+        <form action={action} className="confirm-box" onKeyDown={(e) => e.key === "Escape" && close()}>
+          <div className="field">
+            <label htmlFor="access-password">Password <span className="hint">(optional)</span></label>
+            <input
+              id="access-password"
+              name="password"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder="Leave empty to generate one"
+              maxLength={12}
+              autoFocus
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              className="pw-input"
+              aria-describedby="access-password-hint"
+            />
+            <p id="access-password-hint" className="hint">
+              6 characters is easiest to say on the phone, for example 29GT12. Letters and digits only, not case sensitive.
+            </p>
+          </div>
           <p role="alert">The current password stops working immediately. Nothing is emailed; you pass the new one on yourself.</p>
           <div className="row">
-            <SubmitButton pendingLabel="Generating…">Generate new password</SubmitButton>
-            <button type="button" className="secondary" onClick={() => setArmed(false)}>Cancel</button>
+            <SubmitButton pendingLabel="Saving…">{typed.trim() ? "Use this password" : "Generate password"}</SubmitButton>
+            <button type="button" className="secondary" onClick={close}>Cancel</button>
           </div>
         </form>
       ) : (
-        <button type="button" className={state.password ? "secondary" : undefined} onClick={() => setArmed(true)}>
-          {state.password ? "Rotate again" : "Generate password"}
+        <button type="button" className={state.password ? "secondary" : undefined} onClick={() => setOpenedOn(state)}>
+          {state.password ? "Change password" : "Set password"}
         </button>
       )}
 

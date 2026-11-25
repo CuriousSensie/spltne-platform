@@ -2,19 +2,23 @@ import {
   CODE_PATTERN,
   dummyPasswordCheck,
   generateApiToken,
-  generatePassword,
+  generateAccessPassword,
   generatePreviewCode,
   hashCode,
   hashPassword,
   hashToken,
   normalizeCode,
   normalizePassword,
+  validateAccessPassword,
   verifyPasswordHash,
 } from "./crypto";
 import { hostFor, validateSlug } from "./slug";
 import { DuplicateError, type SiteRecord, type SiteStatus, type Store } from "./types";
 
 export const PREVIEW_DAYS = 14;
+
+/** A password the admin typed in was rejected; the message is safe to show. */
+export class InvalidPasswordError extends Error {}
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** 5 failures per (site, ip) in 15 minutes locks that ip out for the rest of the window. */
@@ -127,7 +131,7 @@ export async function createSite(
   const slugError = validateSlug(input.slug);
   if (slugError) throw new Error(slugError);
   const now = nowOf(deps);
-  const password = generatePassword();
+  const password = generateAccessPassword();
   const apiToken = generateApiToken();
 
   // Codes are short; on the rare unique-index collision, draw a new one.
@@ -157,8 +161,14 @@ export async function createSite(
   throw new Error("Could not allocate a unique preview code");
 }
 
-export async function rotatePassword(deps: Deps, slug: string): Promise<string> {
-  const password = generatePassword();
+/** Sets the client password: the one the admin chose (validated), or a fresh random one. Returned for one-time display. */
+export async function rotatePassword(deps: Deps, slug: string, chosen?: string): Promise<string> {
+  const custom = chosen?.trim();
+  if (custom) {
+    const problem = validateAccessPassword(custom);
+    if (problem) throw new InvalidPasswordError(problem);
+  }
+  const password = custom ? normalizePassword(custom).toUpperCase() : generateAccessPassword();
   const ok = await deps.store.updateSite(slug, {
     passwordHash: await hashPassword(normalizePassword(password)),
   });

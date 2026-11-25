@@ -60,6 +60,33 @@ export function generatePassword(): string {
   return (randomString(PASSWORD_ALPHABET, 16).match(/.{4}/g) as string[]).join("-");
 }
 
+/**
+ * Client access password for a preview: 6 characters that are easy to say on the phone and share
+ * around an office. Not case sensitive. Always at least 2 letters and 2 digits so it never spells a word.
+ * (Admin accounts keep the long `generatePassword`.)
+ */
+export const ACCESS_PASSWORD_LENGTH = 6;
+export function generateAccessPassword(): string {
+  for (;;) {
+    const pw = randomString(PASSWORD_ALPHABET, ACCESS_PASSWORD_LENGTH);
+    const digits = pw.replace(/\D/g, "").length;
+    if (digits >= 2 && digits <= ACCESS_PASSWORD_LENGTH - 2) return pw.toUpperCase();
+  }
+}
+
+const WEAK = new Set(["password", "geslo1", "qwerty", "abc123", "letmein", "welcome", "preview", "spletne"]);
+
+/** Checks a password the admin typed in. Returns an error message, or null when it is acceptable. */
+export function validateAccessPassword(input: string): string | null {
+  const pw = normalizePassword(input);
+  if (!/^[a-z0-9]+$/.test(pw)) return "Use only letters A–Z and digits 0–9, so it is easy to say on the phone.";
+  if (pw.length < ACCESS_PASSWORD_LENGTH) return `Use at least ${ACCESS_PASSWORD_LENGTH} characters.`;
+  if (pw.length > 12) return "Use at most 12 characters.";
+  const run = [...pw].every((c, i) => i === 0 || c.charCodeAt(0) - (pw.charCodeAt(i - 1)) === 1);
+  if (new Set(pw).size < 3 || run || WEAK.has(pw)) return "That is too easy to guess. Mix letters and digits.";
+  return null;
+}
+
 /** Users may type with spaces/dashes/caps; store and compare the canonical form. */
 export function normalizePassword(input: string): string {
   return input.trim().toLowerCase().replace(/[\s-]/g, "");

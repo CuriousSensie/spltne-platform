@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryStore } from "./memory-store";
 import {
-  CODE_LOCKOUT, LOCKOUT, PREVIEW_DAYS, createSite, extendSite, markDeleted, publish,
+  CODE_LOCKOUT, InvalidPasswordError, LOCKOUT, PREVIEW_DAYS, createSite, extendSite, markDeleted, publish,
   readPublished, resolvePreviewCode, rotatePassword, saveDraft, setSchema, effectiveStatus,
   verifySitePassword, type Deps,
 } from "./services";
-import { generatePassword, normalizePassword, verifyPasswordHash, hashPassword, CODE_PATTERN, generatePreviewCode } from "./crypto";
+import { generateAccessPassword, generatePassword, normalizePassword, validateAccessPassword, verifyPasswordHash, hashPassword, CODE_PATTERN, generatePreviewCode } from "./crypto";
 import { slugify, validateSlug, withRandomSuffix } from "./slug";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -27,6 +27,22 @@ describe("crypto + slug helpers", () => {
     expect(await verifyPasswordHash("x", "garbage")).toBe(false);
     expect(normalizePassword(" ABCD-efgh  ")).toBe("abcdefgh");
     expect(generatePassword()).toMatch(/^([a-z2-9]{4}-){3}[a-z2-9]{4}$/);
+  });
+
+  it("generates 6-character client passwords that are easy to say", () => {
+    for (let i = 0; i < 300; i++) {
+      const pw = generateAccessPassword();
+      expect(pw).toMatch(/^[A-HJKMNP-Z2-9]{6}$/);
+      expect(pw.replace(/\D/g, "").length).toBeGreaterThanOrEqual(2);
+      expect(pw.replace(/\d/g, "").length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("validates a password the admin typed", () => {
+    for (const ok of ["29gt12", "SEL366", " sel-366 ", "270a92xk"]) expect(validateAccessPassword(ok)).toBeNull();
+    for (const bad of ["abc", "12345", "123456", "aaaaaa", "abcdef", "password", "ab cd!", "čšž123", "a".repeat(13) + "1"]) {
+      expect(validateAccessPassword(bad), bad).not.toBeNull();
+    }
   });
 
   it("generates codes the marketing form accepts", () => {
@@ -84,6 +100,15 @@ describe("verifySitePassword", () => {
     expect(await attempt(c, c.password, { ip: "9.9.9.9" })).toMatchObject({ ok: true }); // other ip unaffected
     advance(LOCKOUT.windowMs + 1000);
     expect(await attempt(c, c.password)).toMatchObject({ ok: true });
+  });
+
+  it("lets the admin choose the password, case-insensitively, and rejects weak ones", async () => {
+    const c = await make();
+    expect(await rotatePassword(deps, "acme", "sel366")).toBe("SEL366");
+    expect(await attempt(c, "SEL366")).toMatchObject({ ok: true });
+    expect(await attempt(c, "sel-366")).toMatchObject({ ok: true });
+    await expect(rotatePassword(deps, "acme", "123456")).rejects.toBeInstanceOf(InvalidPasswordError);
+    expect(await attempt(c, "SEL366")).toMatchObject({ ok: true });
   });
 
   it("reports expired after expiry, and after rotation the old password dies", async () => {

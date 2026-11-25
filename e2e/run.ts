@@ -223,12 +223,12 @@ async function main(): Promise<void> {
 
     await p.goto(`${ADMIN_URL}/sites/${SLUG}`);
     check("detail page shows the recorded client email", await p.getByText("owner@demo.si").first().isVisible());
+    await p.getByRole("button", { name: "Set password" }).click();
     await p.getByRole("button", { name: "Generate password" }).click();
-    await p.getByRole("button", { name: "Generate new password" }).click();
     await p.locator(".access-result").waitFor({ timeout: 15_000 });
     const text = await p.locator(".access-result").innerText();
     const newPw = text.match(/Password\s*(\S+)/)?.[1] ?? "";
-    check("generate-password rotates, shows the recorded email and password once, sends nothing", newPw.length > 10 && newPw !== password && text.includes("owner@demo.si") && !text.includes("Code"), text);
+    check("generate-password rotates, shows the recorded email and password once, sends nothing", /^[A-Z0-9]{6}$/.test(newPw) && newPw !== password && text.includes("owner@demo.si") && !text.includes("Code"), text);
     const oldPw = await post(password, "9.9.9.4");
     check("old password dies after rotation", oldPw.status === 401, `${oldPw.status}`);
 

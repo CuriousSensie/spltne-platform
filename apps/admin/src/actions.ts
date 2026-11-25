@@ -9,7 +9,7 @@ import { validateAgainstSchema } from "@/lib/content-validate";
 import { notifySite } from "@/lib/revalidate";
 import { getDeps, requireEnv } from "@/lib/runtime";
 import {
-  LOCKOUT, disableSite, extendSite, publish, rotatePassword, saveDraft,
+  InvalidPasswordError, LOCKOUT, disableSite, extendSite, publish, rotatePassword, saveDraft,
 } from "@/lib/services";
 
 export type FormState = { ok: boolean; message?: string; email?: string };
@@ -70,18 +70,25 @@ export async function disable(slug: string): Promise<void> {
 }
 
 /**
- * Create or rotate the site's password and show it once, together with the recorded client email.
+ * Set the site's client password and show it once, together with the recorded client email.
+ * The admin can type one in (`password` field) or leave it empty for a random 6-character one.
  * Nothing is sent: the partner passes the details on. The old password stops working immediately;
  * the spletne.com preview code is left untouched.
  */
-export async function generateAccess(slug: string, _prev: AccessState): Promise<AccessState> {
+export async function generateAccess(slug: string, _prev: AccessState, formData: FormData): Promise<AccessState> {
   await requireAdmin();
   const deps = await getDeps();
   const site = await deps.store.getSiteBySlug(slug);
   if (!site || site.status === "deleted") return { ok: false, message: "Site not found." };
-  const password = await rotatePassword(deps, slug);
-  revalidatePath(`/sites/${slug}`);
-  return { ok: true, password, host: site.host, recordedEmail: site.contactEmail };
+  const chosen = formData.get("password");
+  try {
+    const password = await rotatePassword(deps, slug, typeof chosen === "string" ? chosen : undefined);
+    revalidatePath(`/sites/${slug}`);
+    return { ok: true, password, host: site.host, recordedEmail: site.contactEmail };
+  } catch (error) {
+    if (error instanceof InvalidPasswordError) return { ok: false, message: error.message };
+    throw error;
+  }
 }
 
 export async function saveContentDraft(slug: string, values: unknown): Promise<FormState> {
