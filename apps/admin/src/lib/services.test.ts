@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryStore } from "./memory-store";
 import {
   CODE_LOCKOUT, InvalidPasswordError, LOCKOUT, PREVIEW_DAYS, createSite, extendSite, markDeleted, publish,
-  readPublished, resolvePreviewCode, rotatePassword, saveDraft, setSchema, effectiveStatus,
+  readClientPassword, readPublished, resolvePreviewCode, rotatePassword, saveDraft, setSchema, effectiveStatus,
   verifySitePassword, type Deps,
 } from "./services";
-import { generateAccessPassword, generatePassword, normalizePassword, validateAccessPassword, verifyPasswordHash, hashPassword, CODE_PATTERN, generatePreviewCode } from "./crypto";
+import { openSecret, sealSecret, generateAccessPassword, generatePassword, normalizePassword, validateAccessPassword, verifyPasswordHash, hashPassword, CODE_PATTERN, generatePreviewCode } from "./crypto";
 import { slugify, validateSlug, withRandomSuffix } from "./slug";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -179,5 +179,52 @@ describe("content", () => {
     expect(await readPublished(deps, { token: b.apiToken, slug: "acme" })).toBeNull();
     await setSchema(deps, "acme", { type: "object", v: 2 }, { hero: "Default" }); // resync keeps edits
     expect((await deps.store.getContent("acme"))?.draft).toEqual({ hero: "Novo" });
+  });
+});
+
+describe("client password vault (admin display copy)", () => {
+  const attempt = (c: Awaited<ReturnType<typeof make>>, password: string) =>
+    verifySitePassword(deps, { token: c.apiToken, host: c.site.host, password, ip: "1.1.1.1" });
+
+  it("round-trips, uses a fresh IV, and refuses a wrong key or tampering", () => {
+    const a = sealSecret("SEL366", "k".repeat(32));
+    const b = sealSecret("SEL366", "k".repeat(32));
+    expect(a).not.toBe(b);
+    expect(a).not.toContain("SEL366");
+    expect(openSecret(a, "k".repeat(32))).toBe("SEL366");
+    expect(openSecret(a, "x".repeat(32))).toBeNull();
+    expect(openSecret(a.slice(0, -2) + "AA", "k".repeat(32))).toBeNull();
+    expect(openSecret("garbage", "k".repeat(32))).toBeNull();
+  });
+
+  it("stores the initial password at creation and the latest one after each change", async () => {
+    const c = await make();
+    expect(await readClientPassword(deps, "acme")).toBe(c.password);
+    const site = await deps.store.getSiteBySlug("acme");
+    expect(site?.passwordSetAt).toEqual(clock);
+    expect(site?.passwordCipher).not.toContain(c.password);
+    advance(60_000);
+    await rotatePassword(deps, "acme", "sel366");
+    expect(await readClientPassword(deps, "acme")).toBe("SEL366");
+    expect((await deps.store.getSiteBySlug("acme"))?.passwordSetAt).toEqual(clock);
+  });
+
+  it("returns null for sites without a stored copy, a different server secret, or a deleted site", async () => {
+    await make();
+    await deps.store.updateSite("acme", { passwordCipher: undefined });
+    expect(await readClientPassword(deps, "acme")).toBeNull();
+    const c2 = await make("beta");
+    expect(await readClientPassword({ ...deps, codePepper: "q".repeat(32) }, "beta")).toBeNull();
+    expect(await readClientPassword(deps, "beta")).toBe(c2.password);
+    await markDeleted(deps, "beta");
+    expect(await readClientPassword(deps, "beta")).toBeNull();
+    expect(await readClientPassword(deps, "missing")).toBeNull();
+  });
+
+  it("the stored copy never replaces the hash check: a forged cipher does not log anyone in", async () => {
+    const c = await make();
+    await deps.store.updateSite("acme", { passwordCipher: sealSecret("HACK12", deps.codePepper) });
+    expect(await attempt(c, "HACK12")).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await attempt(c, c.password)).toMatchObject({ ok: true });
   });
 });

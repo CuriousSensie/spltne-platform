@@ -9,7 +9,7 @@ import { validateAgainstSchema } from "@/lib/content-validate";
 import { notifySite } from "@/lib/revalidate";
 import { getDeps, requireEnv } from "@/lib/runtime";
 import {
-  InvalidPasswordError, LOCKOUT, disableSite, extendSite, publish, rotatePassword, saveDraft,
+  InvalidPasswordError, LOCKOUT, disableSite, extendSite, publish, readClientPassword, rotatePassword, saveDraft,
 } from "@/lib/services";
 
 export type FormState = { ok: boolean; message?: string; email?: string };
@@ -89,6 +89,22 @@ export async function generateAccess(slug: string, _prev: AccessState, formData:
     if (error instanceof InvalidPasswordError) return { ok: false, message: error.message };
     throw error;
   }
+}
+
+export type RevealState = { ok: boolean; password?: string; message?: string };
+
+/**
+ * Show the current client password to a signed-in admin. Called on demand (not rendered into the page),
+ * and logged without the value, so the page HTML and its cache never contain the password.
+ */
+export async function revealPassword(slug: string): Promise<RevealState> {
+  const admin = await requireAdmin();
+  const password = await readClientPassword(await getDeps(), slug);
+  if (!password) {
+    return { ok: false, message: "This password cannot be shown (it was set before viewing was possible). Set a new one to see it here." };
+  }
+  console.info("[admin] client password revealed", { slug, by: admin });
+  return { ok: true, password };
 }
 
 export async function saveContentDraft(slug: string, values: unknown): Promise<FormState> {

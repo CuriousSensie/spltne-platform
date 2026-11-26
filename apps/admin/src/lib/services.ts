@@ -10,6 +10,8 @@ import {
   normalizeCode,
   normalizePassword,
   validateAccessPassword,
+  openSecret,
+  sealSecret,
   verifyPasswordHash,
 } from "./crypto";
 import { hostFor, validateSlug } from "./slug";
@@ -144,6 +146,8 @@ export async function createSite(
       businessName: input.businessName,
       contactEmail: input.contactEmail.toLowerCase(),
       passwordHash: await hashPassword(normalizePassword(password)),
+      passwordCipher: sealSecret(password, deps.codePepper),
+      passwordSetAt: now,
       codeHash: hashCode(code, deps.codePepper),
       apiTokenHash: hashToken(apiToken),
       status: input.status ?? "live",
@@ -171,9 +175,23 @@ export async function rotatePassword(deps: Deps, slug: string, chosen?: string):
   const password = custom ? normalizePassword(custom).toUpperCase() : generateAccessPassword();
   const ok = await deps.store.updateSite(slug, {
     passwordHash: await hashPassword(normalizePassword(password)),
+    passwordCipher: sealSecret(password, deps.codePepper),
+    passwordSetAt: nowOf(deps),
   });
   if (!ok) throw new Error(`Unknown site: ${slug}`);
   return password;
+}
+
+/**
+ * The current client password for display to a signed-in admin, or null when it is not available
+ * (set before the encrypted copy existed, or the server secret changed). Callers must be admin-gated.
+ */
+export async function readClientPassword(deps: Deps, slug: string): Promise<string | null> {
+  const site = await deps.store.getSiteBySlug(slug);
+  if (!site?.passwordCipher || site.status === "deleted") return null;
+  const plain = openSecret(site.passwordCipher, deps.codePepper);
+  if (plain === null) console.error("[admin] stored client password could not be decrypted", { slug });
+  return plain;
 }
 
 export async function extendSite(deps: Deps, slug: string, days = PREVIEW_DAYS): Promise<Date> {

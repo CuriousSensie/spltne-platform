@@ -1,24 +1,111 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { generateAccess, type AccessState } from "@/actions";
+import { useActionState, useState, useTransition } from "react";
+import { generateAccess, revealPassword, type AccessState } from "@/actions";
 import { CopyButton } from "./copy-button";
 import { SubmitButton } from "./submit-button";
 
 const INITIAL: AccessState = { ok: true };
 
-export function AccessPanel({ slug }: { slug: string }) {
+interface Props {
+  slug: string;
+  host: string;
+  email: string;
+  /** A stored copy of the current password exists, so it can be shown on request. */
+  viewable: boolean;
+  /** Preformatted "when was it set", or null when unknown (set before this was recorded). */
+  setAt: string | null;
+}
+
+/** Client access: link, client email and the current password (hidden until asked), plus change/generate. */
+export function AccessPanel({ slug, host, email, viewable, setAt }: Props) {
   const [state, action] = useActionState(generateAccess.bind(null, slug), INITIAL);
-  // The form stays open while the latest result is the one it was opened on, or an error to fix.
   const [openedOn, setOpenedOn] = useState<AccessState | null>(null);
   const [typed, setTyped] = useState("");
+  const [shown, setShown] = useState<string | null>(null);
+  const [lastSeen, setLastSeen] = useState<AccessState>(state);
+  const [note, setNote] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  // A freshly saved password is shown right away (derived during render, no effect needed).
+  if (state !== lastSeen) {
+    setLastSeen(state);
+    if (state.ok && state.password) { setShown(state.password); setNote(null); }
+  }
+
+  const link = `https://${host}`;
   const open = openedOn !== null && (openedOn === state || !state.ok);
-  const link = state.host ? `https://${state.host}` : "";
+  const canShow = viewable || Boolean(shown);
   const close = () => { setOpenedOn(null); setTyped(""); };
 
+  const reveal = () => {
+    setNote(null);
+    startTransition(async () => {
+      const r = await revealPassword(slug);
+      if (r.ok && r.password) setShown(r.password);
+      else setNote(r.message ?? "Could not load the password.");
+    });
+  };
+
   return (
-    <div>
-      {open ? (
+    <div className="access">
+      <dl className="access-rows">
+        <div className="line">
+          <dt>Preview link</dt>
+          <dd><a href={link} target="_blank" rel="noreferrer">{host}</a></dd>
+          <CopyButton value={link} label="Copy link" />
+        </div>
+        <div className="line">
+          <dt>Client email</dt>
+          <dd>{email}</dd>
+          <CopyButton value={email} label="Copy client email" />
+        </div>
+        <div className="line">
+          <dt>Password</dt>
+          <dd>
+            {shown ? (
+              <span className="secret" data-testid="current-password">{shown}</span>
+            ) : canShow ? (
+              <span className="secret masked" aria-label="Password hidden">••••••</span>
+            ) : (
+              <span className="mut">Not viewable</span>
+            )}
+            <small className="mut">{setAt ? `Set ${setAt}` : "Set date unknown"}</small>
+          </dd>
+          <span className="line-actions">
+            {shown ? (
+              <>
+                <button type="button" className="secondary sm" onClick={() => setShown(null)}>Hide</button>
+                <CopyButton value={shown} label="Copy password" />
+              </>
+            ) : canShow ? (
+              <button type="button" className="secondary sm" onClick={reveal} disabled={pending} aria-busy={pending}>
+                {pending ? "Loading…" : "Show"}
+              </button>
+            ) : null}
+          </span>
+        </div>
+      </dl>
+
+      {note && <p className="msg err" role="alert" style={{ marginTop: ".75rem" }}>{note}</p>}
+      {!canShow && !note && (
+        <p className="hint" style={{ marginTop: ".75rem" }}>
+          This password was set before it could be viewed here. Set a new one and it will show on this page from then on.
+        </p>
+      )}
+
+      <div className="access-actions">
+        {shown && (
+          <CopyButton value={`Povezava: ${link}\nGeslo: ${shown}`} label="Copy link and password" text="Copy link and password" />
+        )}
+        {!open && (
+          <button type="button" className={canShow ? "secondary sm" : undefined} onClick={() => setOpenedOn(state)}>
+            {canShow ? "Change password" : "Set password"}
+          </button>
+        )}
+      </div>
+
+      {open && (
         <form action={action} className="confirm-box" onKeyDown={(e) => e.key === "Escape" && close()}>
           <div className="field">
             <label htmlFor="access-password">Password <span className="hint">(optional)</span></label>
@@ -46,39 +133,9 @@ export function AccessPanel({ slug }: { slug: string }) {
             <button type="button" className="secondary" onClick={close}>Cancel</button>
           </div>
         </form>
-      ) : (
-        <button type="button" className={state.password ? "secondary" : undefined} onClick={() => setOpenedOn(state)}>
-          {state.password ? "Change password" : "Set password"}
-        </button>
       )}
 
       {!state.ok && state.message && <p className="msg err" role="alert" style={{ marginTop: "1rem" }}>{state.message}</p>}
-
-      {state.ok && state.password && (
-        <div className="access-result" role="status">
-          <dl>
-            <div className="line">
-              <dt>Client email</dt>
-              <dd>{state.recordedEmail}</dd>
-              <CopyButton value={state.recordedEmail ?? ""} label="Copy client email" />
-            </div>
-            <div className="line">
-              <dt>Link</dt>
-              <dd><a href={link} target="_blank" rel="noreferrer">{state.host}</a></dd>
-              <CopyButton value={link} label="Copy link" />
-            </div>
-            <div className="line">
-              <dt>Password</dt>
-              <dd className="secret">{state.password}</dd>
-              <CopyButton value={state.password} label="Copy password" />
-            </div>
-          </dl>
-          <footer>
-            <span>Shown once. Leaving this page hides it for good.</span>
-            <CopyButton value={`Povezava: ${link}\nGeslo: ${state.password}`} label="Copy link and password" text="Copy link and password" />
-          </footer>
-        </div>
-      )}
     </div>
   );
 }

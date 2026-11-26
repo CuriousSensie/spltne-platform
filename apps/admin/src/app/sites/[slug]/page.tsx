@@ -5,14 +5,16 @@ import { AccessPanel } from "@/components/access-panel";
 import { ConfirmButton } from "@/components/confirm-button";
 import { CopyButton } from "@/components/copy-button";
 import { IconExternal } from "@/components/icons";
+import { SiteTabs } from "@/components/site-tabs";
 import { SubmitButton } from "@/components/submit-button";
 import { Topbar } from "@/components/topbar";
 import { requireAdmin } from "@/lib/admin-session";
 import { getDeps } from "@/lib/runtime";
-import { effectiveStatus } from "@/lib/services";
+import { PREVIEW_DAYS, effectiveStatus } from "@/lib/services";
 
 export const dynamic = "force-dynamic";
-const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
+const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
+const dateOnly = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default async function SitePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -25,6 +27,8 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
   const status = effectiveStatus(site);
   const daysLeft = Math.ceil((site.expiresAt.getTime() - Date.now()) / DAY_MS);
   const closing = status === "live" && daysLeft <= 3;
+  const meter = status === "expired" ? 0 : Math.max(0, Math.min(1, daysLeft / PREVIEW_DAYS));
+  const unpublished = Boolean(content) && JSON.stringify(content?.draft) !== JSON.stringify(content?.published);
 
   return (
     <>
@@ -41,44 +45,61 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
           </div>
           <Link href={`/sites/${slug}/content`} className="btn" aria-disabled={!content}>{content ? "Edit texts" : "Texts not synced yet"}</Link>
         </div>
+        <SiteTabs slug={slug} current="overview" />
 
-        <div className="detail">
-          <div>
-            <section className="block">
-              <h2>Client access</h2>
-              <p className="mut">Create or rotate the password for this preview. It is shown once, next to the email address on record. Nothing is sent to the client.</p>
-              <AccessPanel slug={slug} />
+        <div className="grid-2">
+          <div className="stack-lg">
+            <section className="card" aria-labelledby="access-h">
+              <header className="card-head">
+                <h2 id="access-h">Client access</h2>
+                <p className="mut">What the client needs to open the preview. Nothing is emailed; you pass these on yourself.</p>
+              </header>
+              <AccessPanel
+                slug={slug}
+                host={site.host}
+                email={site.contactEmail}
+                viewable={Boolean(site.passwordCipher)}
+                setAt={site.passwordSetAt ? dateTime.format(site.passwordSetAt) : null}
+              />
+            </section>
+
+            <section className="card" aria-labelledby="content-h">
+              <header className="card-head">
+                <h2 id="content-h">Texts</h2>
+                <p className="mut">The editable copy of the site, kept in sync from its code.</p>
+              </header>
+              {content ? (
+                <dl className="facts two">
+                  <div>
+                    <dt>Published</dt>
+                    <dd>{content.publishedAt ? dateTime.format(content.publishedAt) : "Not yet (the site shows its defaults)"}</dd>
+                  </div>
+                  <div>
+                    <dt>Draft</dt>
+                    <dd>
+                      {unpublished ? <span className="warn-text">Has unpublished changes</span> : "Matches what is published"}
+                      <br /><span className="mut">Last edited {dateTime.format(content.updatedAt)} by {content.updatedBy}</span>
+                    </dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="mut">Not synced yet. Run <code>spletne sync-schema {slug}</code> for this site.</p>
+              )}
+              {content && <p style={{ marginTop: "1rem" }}><Link href={`/sites/${slug}/content`} className="btn secondary sm">Open the text editor</Link></p>}
             </section>
           </div>
 
-          <aside>
-            <section className="block">
-              <h2 className="sr">Details</h2>
-              <dl className="facts">
-                <div>
-                  <dt>Client email</dt>
-                  <dd className="copyline"><span>{site.contactEmail}</span><CopyButton value={site.contactEmail} label="Copy client email" /></dd>
-                </div>
-                <div>
-                  <dt>Expires</dt>
-                  <dd>
-                    {fmt.format(site.expiresAt)}
-                    <br />
-                    <span className={closing || status === "expired" ? "warn-text" : "mut"}>
-                      {status === "expired" ? "Expired" : daysLeft <= 0 ? "Expires today" : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`}
-                    </span>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Created</dt>
-                  <dd>{fmt.format(site.createdAt)}</dd>
-                </div>
-              </dl>
-            </section>
-
-            <section className="block">
-              <h2>Lifetime</h2>
-              <div className="stack" style={{ marginTop: ".75rem" }}>
+          <aside className="stack-lg">
+            <section className="card" aria-labelledby="life-h">
+              <header className="card-head"><h2 id="life-h">Lifetime</h2></header>
+              <p className="big">{status === "expired" ? "Expired" : daysLeft <= 0 ? "Expires today" : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`}</p>
+              <div className="meter" role="img" aria-label={`${Math.round(meter * 100)}% of the ${PREVIEW_DAYS}-day preview left`}>
+                <i data-warn={closing || status === "expired"} style={{ width: `${meter * 100}%` }} />
+              </div>
+              <p className={closing || status === "expired" ? "warn-text" : "mut"} style={{ marginTop: ".5rem", fontSize: ".9rem" }}>
+                {status === "expired" ? "Login is refused until you extend it." : `Locks on ${dateTime.format(site.expiresAt)}`}
+              </p>
+              <div className="stack" style={{ marginTop: "1rem" }}>
                 <form action={extend.bind(null, slug)}><SubmitButton className="secondary" pendingLabel="Extending…">Extend by 14 days</SubmitButton></form>
                 <ConfirmButton
                   action={disable.bind(null, slug)}
@@ -88,6 +109,17 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
                   pendingLabel="Disabling…"
                 />
               </div>
+            </section>
+
+            <section className="card" aria-labelledby="det-h">
+              <header className="card-head"><h2 id="det-h">Details</h2></header>
+              <dl className="facts">
+                <div><dt>Slug</dt><dd className="copyline"><code>{site.slug}</code><CopyButton value={site.slug} label="Copy slug" /></dd></div>
+                <div><dt>Created</dt><dd>{dateOnly.format(site.createdAt)}</dd></div>
+                {site.vercelProjectId && (
+                  <div><dt>Vercel project</dt><dd className="copyline"><code>{site.vercelProjectId}</code><CopyButton value={site.vercelProjectId} label="Copy Vercel project id" /></dd></div>
+                )}
+              </dl>
             </section>
           </aside>
         </div>

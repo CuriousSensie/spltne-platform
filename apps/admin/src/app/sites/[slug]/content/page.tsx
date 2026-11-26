@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ContentEditor } from "@/components/content-editor";
 import { IconExternal } from "@/components/icons";
+import { SiteTabs } from "@/components/site-tabs";
 import { Topbar } from "@/components/topbar";
 import { requireAdmin } from "@/lib/admin-session";
 import { getDeps } from "@/lib/runtime";
@@ -29,6 +30,7 @@ export default async function ContentPage({ params }: { params: Promise<{ slug: 
           </div>
           <a href={`https://${site.host}`} target="_blank" rel="noreferrer" className="btn secondary">View site<IconExternal /></a>
         </div>
+        <SiteTabs slug={slug} current="texts" />
         {content ? (
           <ContentEditor
             slug={slug}

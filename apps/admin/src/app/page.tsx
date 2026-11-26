@@ -22,6 +22,14 @@ export default async function Home() {
     expires: fmt.format(s.expiresAt),
     daysLeft: Math.ceil((s.expiresAt.getTime() - now.getTime()) / DAY_MS),
   }));
+  const count = (s: SiteRow["status"]) => rows.filter((r) => r.status === s).length;
+  const closing = rows.filter((r) => r.status === "live" && r.daysLeft <= 3).length;
+  const stats = [
+    { label: "Live", value: count("live"), tone: "ok" },
+    { label: "Draft", value: count("draft"), tone: "acc" },
+    { label: "Closing in 3 days", value: closing, tone: closing ? "warn" : "mut" },
+    { label: "Expired", value: count("expired"), tone: count("expired") ? "warn" : "mut" },
+  ] as const;
   return (
     <>
       <Topbar admin={admin} />
@@ -29,9 +37,17 @@ export default async function Home() {
         <div className="page-head">
           <div>
             <h1>Previews</h1>
-            <p className="sub">{rows.length} {rows.length === 1 ? "site" : "sites"}</p>
+            <p className="sub">{rows.length} {rows.length === 1 ? "site" : "sites"} in total</p>
           </div>
         </div>
+        <dl className="stats" aria-label="Summary">
+          {stats.map((s) => (
+            <div key={s.label} className="stat" data-tone={s.tone}>
+              <dd>{s.value}</dd>
+              <dt>{s.label}</dt>
+            </div>
+          ))}
+        </dl>
         <SiteList rows={rows} />
       </main>
     </>

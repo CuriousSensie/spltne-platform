@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { IconSearch } from "./icons";
+import { CopyButton } from "./copy-button";
+import { IconExternal, IconSearch } from "./icons";
 
 export interface SiteRow {
   slug: string;
@@ -16,6 +17,12 @@ export interface SiteRow {
 
 const FILTERS = ["all", "live", "draft", "expired"] as const;
 type Filter = (typeof FILTERS)[number];
+const SORTS = [
+  { id: "newest", label: "Newest first" },
+  { id: "expiry", label: "Expiring soonest" },
+  { id: "name", label: "Name A to Z" },
+] as const;
+type Sort = (typeof SORTS)[number]["id"];
 
 const expiryText = (row: SiteRow): string => {
   if (row.status === "expired" || row.daysLeft < 0) return "Expired";
@@ -26,6 +33,7 @@ const expiryText = (row: SiteRow): string => {
 export function SiteList({ rows }: { rows: SiteRow[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<Sort>("newest");
 
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { all: rows.length, live: 0, draft: 0, expired: 0 };
@@ -35,12 +43,16 @@ export function SiteList({ rows }: { rows: SiteRow[] }) {
 
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return rows.filter((r) => {
+    const matching = rows.filter((r) => {
       if (filter !== "all" && r.status !== filter) return false;
       const hay = `${r.businessName} ${r.host} ${r.email}`.toLowerCase();
       return words.every((w) => hay.includes(w));
     });
-  }, [rows, query, filter]);
+    // `rows` arrive newest first; the other orders are explicit.
+    if (sort === "expiry") return [...matching].sort((a, b) => a.daysLeft - b.daysLeft);
+    if (sort === "name") return [...matching].sort((a, b) => a.businessName.localeCompare(b.businessName));
+    return matching;
+  }, [rows, query, filter, sort]);
 
   return (
     <div>
@@ -56,11 +68,17 @@ export function SiteList({ rows }: { rows: SiteRow[] }) {
             </button>
           ))}
         </div>
+        <label className="sort">
+          <span className="sr">Sort previews</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+            {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        </label>
       </div>
 
       <table>
         <thead>
-          <tr><th>Business</th><th className="hide-sm">Client email</th><th>Status</th><th>Expires</th></tr>
+          <tr><th>Business</th><th className="hide-sm">Client email</th><th>Status</th><th>Expires</th><th className="actions-col"><span className="sr">Quick actions</span></th></tr>
         </thead>
         <tbody>
           {shown.map((r) => (
@@ -72,10 +90,16 @@ export function SiteList({ rows }: { rows: SiteRow[] }) {
                 {expiryText(r)}
                 <small>{r.expires}</small>
               </td>
+              <td className="actions-col">
+                <span className="row quick">
+                  <a className="ghost icon" href={`https://${r.host}`} target="_blank" rel="noreferrer" aria-label={`Open ${r.businessName} preview`} title="Open preview"><IconExternal /></a>
+                  <CopyButton value={`https://${r.host}`} label={`Copy ${r.businessName} link`} />
+                </span>
+              </td>
             </tr>
           ))}
           {shown.length === 0 && (
-            <tr><td colSpan={4} className="empty">{rows.length === 0 ? "No previews yet. Create one with the CLI: spletne new-site." : "No previews match your search."}</td></tr>
+            <tr><td colSpan={5} className="empty">{rows.length === 0 ? "No previews yet. Create one with the CLI: spletne new-site." : "No previews match your search."}</td></tr>
           )}
         </tbody>
       </table>

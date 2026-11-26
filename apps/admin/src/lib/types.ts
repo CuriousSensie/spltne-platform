@@ -7,6 +7,10 @@ export interface SiteRecord {
   businessName: string;
   contactEmail: string;
   passwordHash: string;
+  /** Encrypted copy of the current client password (admin display only, see sealSecret). Absent for passwords set before it existed. */
+  passwordCipher?: string;
+  /** When the current client password was set. */
+  passwordSetAt?: Date;
   /** HMAC of the 6-char preview code typed on spletne.com. */
   codeHash: string;
   /** sha256 of the per-site bearer token the site uses to call this app. */

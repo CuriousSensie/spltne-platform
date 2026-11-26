@@ -1,6 +1,9 @@
 import {
+  createCipheriv,
+  createDecipheriv,
   createHash,
   createHmac,
+  hkdfSync,
   randomBytes,
   randomInt,
   scrypt as scryptCb,
@@ -113,6 +116,36 @@ export function generateApiToken(): string {
 
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+/**
+ * Reversible copy of a client access password, so the admin can show "the current password".
+ * AES-256-GCM with a key derived (HKDF, own context label) from a server-side secret that is never
+ * stored in the database. The scrypt hash stays the only thing that authorises a login; this copy is
+ * for display to a signed-in admin only. Format: `v1.<iv>.<tag>.<ciphertext>` (base64url).
+ */
+function vaultKey(secret: string): Buffer {
+  return Buffer.from(hkdfSync("sha256", secret, "spletne-client-password-vault", "aes-256-gcm/v1", 32));
+}
+
+export function sealSecret(plain: string, secret: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", vaultKey(secret), iv);
+  const ct = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  return ["v1", iv.toString("base64url"), cipher.getAuthTag().toString("base64url"), ct.toString("base64url")].join(".");
+}
+
+/** Returns null when the value is malformed, was sealed with another secret, or was tampered with. */
+export function openSecret(sealed: string, secret: string): string | null {
+  const [v, iv, tag, ct] = sealed.split(".");
+  if (v !== "v1" || !iv || !tag || !ct) return null;
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", vaultKey(secret), Buffer.from(iv, "base64url"));
+    decipher.setAuthTag(Buffer.from(tag, "base64url"));
+    return Buffer.concat([decipher.update(Buffer.from(ct, "base64url")), decipher.final()]).toString("utf8");
+  } catch {
+    return null; // wrong key or corrupted: treated as "not available", never as an auth decision
+  }
 }
 
 export function safeEqual(a: string, b: string): boolean {
