@@ -29,13 +29,16 @@ async function call<T>(cfg: VercelConfig, method: string, path: string, body?: u
 }
 
 export async function createProject(cfg: VercelConfig, slug: string, fetchImpl?: typeof fetch): Promise<{ id: string }> {
-  return call(cfg, "POST", "/v11/projects", {
+  const project = await call<{ id: string }>(cfg, "POST", "/v11/projects", {
     name: `spletne-${slug}`,
     framework: "nextjs",
     rootDirectory: `sites/${slug}`,
-    sourceFilesOutsideRootDirectory: true,
     ...(cfg.gitRepo ? { gitRepository: { type: "github", repo: cfg.gitRepo } } : {}),
   }, fetchImpl);
+  // The create endpoint rejects this field (HTTP 400), so it is set on the project afterwards.
+  // Needed so the build can read packages/guard and packages/content outside the site's root directory.
+  await call(cfg, "PATCH", `/v9/projects/${encodeURIComponent(project.id)}`, { sourceFilesOutsideRootDirectory: true }, fetchImpl);
+  return project;
 }
 
 export async function setEnv(cfg: VercelConfig, projectId: string, vars: Record<string, string>, fetchImpl?: typeof fetch): Promise<void> {
