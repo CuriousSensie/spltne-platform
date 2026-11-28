@@ -102,7 +102,7 @@ async function main(): Promise<void> {
   if (!process.env.E2E_MONGO) delete adminEnv.MONGO_URI;
   else { mongoUri = adminEnv.MONGO_URI; throwawayDb = `spl_e2e_${Date.now().toString(36)}`; }
   const env = {
-    ...adminEnv, ...(process.env.E2E_MONGO ? { MONGO_DB: throwawayDb } : { STORE: "memory", ALLOW_MEMORY_STORE: "1" }), ADMIN_INSECURE_COOKIES: "1", ROOT_DOMAIN: `localhost:${SITE_PORT}`, PREVIEW_SCHEME: "http",
+    ...adminEnv, ...(process.env.E2E_MONGO ? { MONGO_DB: throwawayDb } : { STORE: "memory", ALLOW_MEMORY_STORE: "1" }), ADMIN_INSECURE_COOKIES: "1", NOTIFY_EMAIL: "" /* never mail a real inbox from a test run */, ROOT_DOMAIN: `localhost:${SITE_PORT}`, PREVIEW_SCHEME: "http",
   };
   const adminKey = adminEnv.ADMIN_API_KEY as string;
   const cli = (args: string[], extra: Record<string, string> = {}) =>
@@ -264,6 +264,49 @@ async function main(): Promise<void> {
     await cp.click("button[type=submit]");
     await cp.waitForURL(`http://${SITE_HOST}/`, { timeout: 15_000 });
     check("partner's published text is live immediately", await cp.getByText("Novo besedilo, ki ga je uredil partner.").isVisible());
+
+    // the shared "next steps" block under the footer: days left, delete and reserve go to the admin
+    const ns = cp.locator("#naslednji-koraki");
+    check("next-steps block is under the content with the days left", await ns.isVisible() && (await ns.innerText()).includes("še 14 dni"), await ns.innerText());
+    const requestsUrl = `${ADMIN_URL}/api/sites/${SLUG}/requests`;
+    const noAuth = await fetch(requestsUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "delete" }) });
+    check("requests API refuses a call without a token", noAuth.status === 401, `${noAuth.status}`);
+    const badTok = await fetch(requestsUrl, { method: "POST", headers: { Authorization: "Bearer nope", "content-type": "application/json" }, body: JSON.stringify({ kind: "delete" }) });
+    check("requests API answers 404 for a wrong token", badTok.status === 404, `${badTok.status}`);
+    const statusNoAuth = await fetch(`${ADMIN_URL}/api/sites/${SLUG}/status`);
+    check("status API refuses a call without a token", statusNoAuth.status === 401, `${statusNoAuth.status}`);
+
+    await ns.getByRole("button", { name: "Izbriši spletno stran" }).click();
+    const delDialog = cp.locator("dialog[open]");
+    await delDialog.waitFor({ timeout: 10_000 });
+    await delDialog.getByLabel(/Zakaj stran ni po vašem okusu/).fill("Preveč modra za nas.");
+    await delDialog.getByRole("button", { name: "Pošlji zahtevo za izbris" }).click();
+    await ns.getByText("Zahtevo za izbris smo prejeli").waitFor({ timeout: 20_000 });
+    check("delete request is confirmed in the block", true);
+    await cp.reload();
+    check("the confirmation survives a reload (state comes from the admin)", await cp.locator("#naslednji-koraki").getByText("Zahtevo za izbris smo prejeli").isVisible());
+    check("deleting does not lock the preview (stays live until we delete it)", await cp.locator("#naslednji-koraki").isVisible() && !cp.url().includes("/gate"), cp.url());
+
+    await cp.locator("#naslednji-koraki").getByRole("button", { name: /Rezerviraj predogled/ }).click();
+    const resDialog = cp.locator("dialog[open]");
+    await resDialog.waitFor({ timeout: 10_000 });
+    await resDialog.getByRole("button", { name: "Pošlji rezervacijo" }).click();
+    check("reserve asks for a name before sending", await resDialog.getByText("Vpišite ime.").isVisible());
+    await resDialog.getByLabel("Ime in priimek").fill("Ana Novak");
+    await resDialog.getByLabel(/Vaše želje/).fill("Prosim večji logotip.");
+    await resDialog.getByRole("button", { name: "Pošlji rezervacijo" }).click();
+    await cp.locator("#naslednji-koraki").getByText("Rezervacijo smo prejeli").waitFor({ timeout: 20_000 });
+    const formLink = await cp.locator("#naslednji-koraki").getByRole("link", { name: /Odpri obrazec/ }).getAttribute("href");
+    check("reserve confirms and links to the changes form with this preview filled in", Boolean(formLink?.includes(`site=${encodeURIComponent(SITE_HOST)}`) && formLink.includes("ref=preview")), String(formLink));
+
+    await p.goto(`${ADMIN_URL}/`);
+    check("admin dashboard lists both requests under Needs attention", await p.getByRole("heading", { name: "Needs attention" }).isVisible() && (await p.locator(".reqs .chip.req").allInnerTexts()).sort().join(",") === "Delete,Reserve", (await p.locator(".reqs").allInnerTexts()).join("|"));
+    await p.goto(`${ADMIN_URL}/sites/${SLUG}`);
+    const reqCard = p.locator("[aria-labelledby=requests-h]");
+    check("site page shows the reason, the name and the delete-by checklist", (await reqCard.innerText()).includes("Preveč modra za nas.") && (await reqCard.innerText()).includes("Ana Novak") && (await reqCard.innerText()).includes("spletne teardown"), await reqCard.innerText());
+    await reqCard.getByRole("button", { name: "Mark as handled" }).first().click();
+    await reqCard.getByText("handled", { exact: true }).first().waitFor({ timeout: 15_000 });
+    check("a request can be marked as handled", (await reqCard.getByRole("button", { name: "Mark as handled" }).count()) === 1);
     // the marketing site: wrong code, then the real code redirects to the preview host
     run("pnpm", ["exec", "next", "dev", "-p", String(MARKETING_PORT)], MARKETING_DIR, {
       CONTROL_PLANE_URL: ADMIN_URL, MARKETING_API_KEY: adminEnv.MARKETING_API_KEY as string,
