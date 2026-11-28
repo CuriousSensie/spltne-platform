@@ -4,6 +4,9 @@ import { ViewTransition } from "react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { RevealObserver } from "@/components/RevealObserver";
+import { NextSteps } from "@spletne/next-steps";
+import { submitRequest } from "@/app/next-steps/actions";
+import { nextStepsOptions } from "@/lib/next-steps";
 import { getContent } from "@/lib/content";
 import { fontVariables } from "@/lib/fonts";
 import "@/styles/globals.css";
@@ -32,6 +35,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <main id="main">{children}</main>
         </ViewTransition>
         <Footer t={t} />
+        <NextSteps options={nextStepsOptions} submit={submitRequest} />
         <RevealObserver />
       </body>
     </html>

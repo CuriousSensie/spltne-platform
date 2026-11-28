@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { RevealObserver } from "@/components/RevealObserver";
+import { NextSteps } from "@spletne/next-steps";
+import { submitRequest } from "@/app/next-steps/actions";
+import { nextStepsOptions } from "@/lib/next-steps";
 import { getContent } from "@/lib/content";
 import "@/styles/globals.css";
 
@@ -28,6 +31,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <Header nav={t.nav} contact={t.contact} brand={t.brand} />
         <main id="main">{children}</main>
         <Footer t={t} />
+        <NextSteps options={nextStepsOptions} submit={submitRequest} />
         <RevealObserver />
       </body>
     </html>
