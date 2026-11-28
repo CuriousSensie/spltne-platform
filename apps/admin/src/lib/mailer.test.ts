@@ -26,10 +26,11 @@ describe("sendMail (Resend)", () => {
   });
 
   it("includes link, password and code in the Slovenian email", () => {
-    const m = accessEmail({ businessName: "Acme", host: "acme.spletne.com", password: "pw", code: "ABC234" });
+    const m = accessEmail({ businessName: "Acme", host: "acme.spletne.com", password: "pw" });
     expect(m.text).toContain("https://acme.spletne.com");
     expect(m.text).toContain("pw");
-    expect(m.text).toContain("ABC234");
+    expect(m.text).toContain("spletne.com");
+    expect(m.text).not.toContain("kodo");
   });
 });
 

@@ -61,6 +61,14 @@ export interface AdminRecord {
   createdAt: Date;
 }
 
+/** A one-minute, single-use pass that logs a client into their preview after they typed the code on spletne.com. */
+export interface TicketRecord {
+  /** sha256 of the ticket; the ticket itself is never stored. */
+  hash: string;
+  slug: string;
+  expiresAt: Date;
+}
+
 export class DuplicateError extends Error {
   constructor(public readonly field: string) {
     super(`Duplicate ${field}`);
@@ -74,6 +82,7 @@ export interface Store {
   getSiteByCodeHash(hash: string): Promise<SiteRecord | null>;
   /** Throws DuplicateError on slug/host/code collision. */
   insertSite(site: SiteRecord): Promise<void>;
+  /** Throws DuplicateError when `codeHash` or similar unique fields collide with another site. */
   updateSite(slug: string, patch: Partial<Omit<SiteRecord, "id" | "slug">>): Promise<boolean>;
   listSites(): Promise<SiteRecord[]>;
 
@@ -97,4 +106,8 @@ export interface Store {
   countRequestsSince(slug: string, since: Date): Promise<number>;
   /** Removes every request of a site (used when the site is deleted for good). */
   deleteRequestsFor(slug: string): Promise<void>;
+
+  insertTicket(ticket: TicketRecord): Promise<void>;
+  /** Atomically uses up a ticket: true only if it exists for this site and has not expired. */
+  consumeTicket(hash: string, slug: string, now: Date): Promise<boolean>;
 }

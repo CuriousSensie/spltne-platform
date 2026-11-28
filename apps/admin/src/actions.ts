@@ -9,7 +9,7 @@ import { validateAgainstSchema } from "@/lib/content-validate";
 import { notifySite } from "@/lib/revalidate";
 import { getDeps, requireEnv } from "@/lib/runtime";
 import {
-  InvalidPasswordError, LOCKOUT, disableSite, extendSite, markRequestHandled, publish, readClientPassword, rotatePassword, saveDraft,
+  InvalidPasswordError, LOCKOUT, PasswordInUseError, disableSite, extendSite, markRequestHandled, publish, readClientPassword, rotatePassword, saveDraft,
 } from "@/lib/services";
 
 export type FormState = { ok: boolean; message?: string; email?: string };
@@ -86,7 +86,7 @@ export async function generateAccess(slug: string, _prev: AccessState, formData:
     revalidatePath(`/sites/${slug}`);
     return { ok: true, password, host: site.host, recordedEmail: site.contactEmail };
   } catch (error) {
-    if (error instanceof InvalidPasswordError) return { ok: false, message: error.message };
+    if (error instanceof InvalidPasswordError || error instanceof PasswordInUseError) return { ok: false, message: error.message };
     throw error;
   }
 }

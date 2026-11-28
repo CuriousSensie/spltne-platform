@@ -5,6 +5,7 @@ export {
   type GateOptions,
   type GateCopy,
   type PasswordVerifier,
+  type TicketRedeemer,
   type VerifyResult,
 } from "./gate";
 export {

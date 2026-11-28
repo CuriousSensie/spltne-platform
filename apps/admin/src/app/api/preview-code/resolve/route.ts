@@ -12,7 +12,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!body.ok) return body.response;
   try {
     const r = await resolvePreviewCode(await getDeps(), body.data);
-    if (r.found) return json({ found: true, host: r.host });
+    if (r.found) return json({ found: true, host: r.host, ...(r.ticket ? { ticket: r.ticket } : {}) });
     return json(
       { found: false, limited: r.limited ?? false },
       r.limited ? 429 : 404,

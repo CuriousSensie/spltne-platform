@@ -50,7 +50,6 @@ export async function dummyPasswordCheck(password: string): Promise<void> {
 }
 
 const PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"; // no 0/O/1/l/i
-const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // matches /^[A-HJKMNP-Z2-9]{6}$/
 
 function randomString(alphabet: string, length: number): string {
   let out = "";
@@ -83,8 +82,8 @@ const WEAK = new Set(["password", "geslo1", "qwerty", "abc123", "letmein", "welc
 export function validateAccessPassword(input: string): string | null {
   const pw = normalizePassword(input);
   if (!/^[a-z0-9]+$/.test(pw)) return "Use only letters A–Z and digits 0–9, so it is easy to say on the phone.";
-  if (pw.length < ACCESS_PASSWORD_LENGTH) return `Use at least ${ACCESS_PASSWORD_LENGTH} characters.`;
-  if (pw.length > 12) return "Use at most 12 characters.";
+  // Exactly 6: the same value is the code clients type on spletne.com (a box of 6 cells).
+  if (pw.length !== ACCESS_PASSWORD_LENGTH) return `Use exactly ${ACCESS_PASSWORD_LENGTH} characters.`;
   const run = [...pw].every((c, i) => i === 0 || c.charCodeAt(0) - (pw.charCodeAt(i - 1)) === 1);
   if (new Set(pw).size < 3 || run || WEAK.has(pw)) return "That is too easy to guess. Mix letters and digits.";
   return null;
@@ -95,17 +94,17 @@ export function normalizePassword(input: string): string {
   return input.trim().toLowerCase().replace(/[\s-]/g, "");
 }
 
-export function generatePreviewCode(): string {
-  return randomString(CODE_ALPHABET, 6);
-}
-
 export function normalizeCode(input: string): string {
   return input.trim().toUpperCase().replace(/[\s-]/g, "");
 }
 
-export const CODE_PATTERN = /^[A-HJKMNP-Z2-9]{6}$/;
+/**
+ * The code on spletne.com is the client password. Generated passwords use the unambiguous alphabet, but a password
+ * the partner typed may contain any letter or digit, so the pattern only checks the shape.
+ */
+export const CODE_PATTERN = /^[A-Z0-9]{6}$/;
 
-/** Keyed hash: codes are short, so without the pepper a DB leak is brute-forceable offline. */
+/** Keyed hash of a client password / code: they are short, so without the pepper a DB leak is brute-forceable offline. */
 export function hashCode(code: string, pepper: string): string {
   return createHmac("sha256", pepper).update(normalizeCode(code)).digest("hex");
 }

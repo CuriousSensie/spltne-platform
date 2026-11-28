@@ -15,11 +15,15 @@ export type PasswordVerifier = (input: {
   host: string;
 }) => Promise<VerifyResult>;
 
+/** Spends a one-time login ticket (issued after the client typed their code on spletne.com). */
+export type TicketRedeemer = (input: { ticket: string; ip: string; host: string }) => Promise<VerifyResult>;
+
 export interface GateCopy {
   title: string;
   passwordLabel: string;
   submit: string;
   invalid: string;
+  ticketInvalid: string;
   expired: string;
   locked: string;
   tooMany: string;
@@ -32,6 +36,7 @@ export const DEFAULT_COPY_SL: GateCopy = {
   passwordLabel: "Geslo",
   submit: "Odpri predogled",
   invalid: "Napačno geslo.",
+  ticketInvalid: "Povezava je potekla. Vnesite geslo.",
   expired: "Ta predogled je potekel. Pišite nam na info@spletne.com.",
   locked: "Preveč poskusov. Poskusite znova čez nekaj minut.",
   tooMany: "Preveč zahtev. Poskusite znova čez nekaj minut.",
@@ -42,6 +47,11 @@ export const DEFAULT_COPY_SL: GateCopy = {
 export interface GateOptions {
   secret: string;
   verifyPassword: PasswordVerifier;
+  /**
+   * Optional: lets `GET /gate?t=<ticket>` sign a visitor in without typing the password. Without it (or when the
+   * ticket is bad or used) the normal password form is shown.
+   */
+  redeemTicket?: TicketRedeemer;
   /** Defaults to 12h. */
   sessionTtlSeconds?: number;
   secureCookie?: boolean;
@@ -189,8 +199,60 @@ export function createGateHandlers(options: GateOptions) {
     );
   }
 
+  /** Signs the session for a verified visitor and sets the cookie on `res`. */
+  async function startSession(res: NextResponse, result: Extract<VerifyResult, { ok: true }>, host: string): Promise<void> {
+    const { token, expiresAt } = await signSession({
+      siteId: result.siteId,
+      host,
+      secret: options.secret,
+      ttlSeconds: ttl,
+      notAfter: result.notAfter,
+    });
+    res.cookies.set(sessionCookieName(secure), token, {
+      httpOnly: true,
+      secure,
+      sameSite: "strict",
+      path: "/",
+      expires: new Date(expiresAt * 1000),
+    });
+  }
+
   async function GET(request: Request): Promise<NextResponse> {
-    const next = safeNextPath(new URL(request.url).searchParams.get("next"));
+    const url = new URL(request.url);
+    const next = safeNextPath(url.searchParams.get("next"));
+    const ticket = url.searchParams.get("t");
+
+    if (ticket && options.redeemTicket) {
+      const host = getRequestHost(request.headers);
+      const ip = getClientIp(request.headers);
+      if (options.rateLimiter) {
+        const limit = await options.rateLimiter.hit(`${host}|${ip}`);
+        if (!limit.allowed) return fail(429, copy.tooMany, next, { "Retry-After": String(limit.retryAfterSec) });
+      }
+      let result: VerifyResult;
+      try {
+        result = ticket.length <= 256 ? await options.redeemTicket({ ticket, ip, host }) : { ok: false, reason: "invalid" };
+      } catch (error) {
+        console.error("[guard] redeemTicket failed", error);
+        return fail(503, copy.error, next);
+      }
+      if (!result.ok) return fail(result.reason === "expired" ? 403 : 401, result.reason === "expired" ? copy.expired : copy.ticketInvalid, next);
+
+      // The session cookie is SameSite=Strict. A redirect chain that began on spletne.com counts as cross-site, so
+      // the browser would not send the cookie on the redirect target and bounce the visitor back to the gate.
+      // A page that navigates by itself is same-site: answer 200 and let the page send the visitor on.
+      const target = escapeHtml(next);
+      const res = htmlResponse(
+        `<!doctype html><html lang="sl"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive">` +
+          `<meta http-equiv="refresh" content="0;url=${target}"><title>${escapeHtml(copy.title)}</title></head>` +
+          `<body><noscript><a href="${target}">${escapeHtml(copy.submit)}</a></noscript></body></html>`,
+        200,
+        false,
+      );
+      await startSession(res, result, host);
+      return res;
+    }
+
     return htmlResponse(
       renderPage(copy, { next, siteKey: options.turnstile?.siteKey }),
       200,
@@ -247,23 +309,9 @@ export function createGateHandlers(options: GateOptions) {
       return fail(401, copy.invalid, next);
     }
 
-    const { token, expiresAt } = await signSession({
-      siteId: result.siteId,
-      host,
-      secret: options.secret,
-      ttlSeconds: ttl,
-      notAfter: result.notAfter,
-    });
-
     const res = new NextResponse(null, { status: 303, headers: { Location: next } });
     applySecurityHeaders(res.headers);
-    res.cookies.set(sessionCookieName(secure), token, {
-      httpOnly: true,
-      secure,
-      sameSite: "strict",
-      path: "/",
-      expires: new Date(expiresAt * 1000),
-    });
+    await startSession(res, result, host);
     return res;
   }
 

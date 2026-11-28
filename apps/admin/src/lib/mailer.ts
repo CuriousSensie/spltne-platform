@@ -28,7 +28,7 @@ export async function sendMail(
   }
 }
 
-export function accessEmail(input: { businessName: string; host: string; password: string; code: string }) {
+export function accessEmail(input: { businessName: string; host: string; password: string }) {
   return {
     subject: `Vaš predogled spletne strani: ${input.businessName}`,
     text: [
@@ -39,7 +39,7 @@ export function accessEmail(input: { businessName: string; host: string; passwor
       `Povezava: https://${input.host}`,
       `Geslo: ${input.password}`,
       ``,
-      `Povezavo lahko odprete tudi na spletne.com z dostopno kodo: ${input.code}`,
+      `Predogled lahko odprete tudi na spletne.com: tam vnesite isto geslo, pa vas stran prijavi samodejno.`,
       ``,
       `Predogled je zaseben in je na voljo 14 dni.`,
       ``,

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import {
   createGateHandlers,
+  type TicketRedeemer,
   createGuard,
   createMemoryRateLimiter,
   safeNextPath,
@@ -208,5 +209,73 @@ describe("gate handlers", () => {
     expect(html).not.toContain("<script");
     expect(html).toContain("noindex");
     expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
+  });
+});
+
+describe("gate: login ticket from spletne.com", () => {
+  const get = (query: string, headers: Record<string, string> = {}) =>
+    new Request(`https://${HOST}/gate${query}`, { method: "GET", headers: { host: HOST, "x-forwarded-for": "1.2.3.4", ...headers } });
+  const okVerifier: PasswordVerifier = async () => ({ ok: false, reason: "invalid" });
+  const redeemer: TicketRedeemer = async ({ ticket }) =>
+    ticket === "good-ticket-0123456789"
+      ? { ok: true, siteId: "s1", notAfter: Math.floor(Date.now() / 1000) + 3600 }
+      : ticket === "old-ticket-0123456789"
+        ? { ok: false, reason: "expired" }
+        : { ok: false, reason: "invalid" };
+
+  it("signs the visitor in with 200 + cookie + a self-navigating page, not a redirect (SameSite=Strict)", async () => {
+    const { GET } = createGateHandlers({ secret: SECRET, verifyPassword: okVerifier, redeemTicket: redeemer, sleep: noSleep });
+    const res = await GET(get("?t=good-ticket-0123456789"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+    const cookie = res.headers.get("set-cookie") ?? "";
+    expect(cookie).toContain(`${COOKIE}=`);
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=strict/i);
+    const body = await res.text();
+    expect(body).toContain('http-equiv="refresh" content="0;url=/"');
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+
+  it("only follows a safe next path", async () => {
+    const { GET } = createGateHandlers({ secret: SECRET, verifyPassword: okVerifier, redeemTicket: redeemer, sleep: noSleep });
+    expect(await (await GET(get("?t=good-ticket-0123456789&next=/blog"))).text()).toContain("url=/blog");
+    expect(await (await GET(get("?t=good-ticket-0123456789&next=//evil.com"))).text()).toContain('url=/"');
+  });
+
+  it("falls back to the password form for a bad or used ticket, without a cookie", async () => {
+    const sleep = vi.fn(noSleep);
+    const { GET } = createGateHandlers({ secret: SECRET, verifyPassword: okVerifier, redeemTicket: redeemer, sleep, failDelayMs: 400 });
+    const bad = await GET(get("?t=bad-ticket-0123456789"));
+    expect(bad.status).toBe(401);
+    expect(bad.headers.get("set-cookie")).toBeNull();
+    const html = await bad.text();
+    expect(html).toContain('name="password"');
+    expect(html).toContain("Povezava je potekla");
+    expect(sleep).toHaveBeenCalledWith(400);
+    const old = await GET(get("?t=old-ticket-0123456789"));
+    expect(old.status).toBe(403);
+    expect((await old.text())).toContain("potekel");
+    expect((await GET(get(`?t=${"x".repeat(300)}`))).status).toBe(401);
+  });
+
+  it("ignores the ticket when no redeemer is configured (an older site) and shows the plain form", async () => {
+    const { GET } = createGateHandlers({ secret: SECRET, verifyPassword: okVerifier });
+    const res = await GET(get("?t=good-ticket-0123456789"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(await res.text()).toContain('name="password"');
+  });
+
+  it("rate limits ticket attempts like password attempts and survives a failing control plane", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const redeem = vi.fn(redeemer);
+    const limited = createGateHandlers({ secret: SECRET, verifyPassword: okVerifier, redeemTicket: redeem, rateLimiter: createMemoryRateLimiter({ limit: 1, windowMs: 60_000 }), sleep: noSleep });
+    await limited.GET(get("?t=bad-ticket-0123456789"));
+    expect((await limited.GET(get("?t=bad-ticket-0123456789"))).status).toBe(429);
+    expect(redeem).toHaveBeenCalledTimes(1);
+    const down = createGateHandlers({ secret: SECRET, verifyPassword: okVerifier, redeemTicket: async () => { throw new Error("down"); }, sleep: noSleep });
+    expect((await down.GET(get("?t=good-ticket-0123456789"))).status).toBe(503);
   });
 });

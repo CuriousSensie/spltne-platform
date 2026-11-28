@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryStore } from "./memory-store";
 import {
-  CODE_LOCKOUT, DELETE_GRACE_DAYS, InvalidPasswordError, LOCKOUT, PREVIEW_DAYS, REQUEST_LIMIT, cleanText, createRequest,
-  createSite, extendSite, getPreviewStatus, markDeleted, markRequestHandled, publish,
+  CODE_GLOBAL_LOCKOUT, CODE_LOCKOUT, DELETE_GRACE_DAYS, InvalidPasswordError, LOCKOUT, PREVIEW_DAYS, PasswordInUseError, TICKET_TTL_MS, redeemTicket, REQUEST_LIMIT, cleanText, createRequest,
+  createSite, extendSite, getPreviewStatus, markDeleted, markRequestHandled, publish, syncCodesFromPasswords,
   readClientPassword, readPublished, resolvePreviewCode, rotatePassword, saveDraft, setSchema, effectiveStatus,
   verifySitePassword, type Deps,
 } from "./services";
-import { openSecret, sealSecret, generateAccessPassword, generatePassword, normalizePassword, validateAccessPassword, verifyPasswordHash, hashPassword, CODE_PATTERN, generatePreviewCode } from "./crypto";
+import { openSecret, sealSecret, generateAccessPassword, generatePassword, normalizePassword, validateAccessPassword, verifyPasswordHash, hashPassword, CODE_PATTERN, hashCode } from "./crypto";
 import { slugify, validateSlug, withRandomSuffix } from "./slug";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -40,14 +40,15 @@ describe("crypto + slug helpers", () => {
   });
 
   it("validates a password the admin typed", () => {
-    for (const ok of ["29gt12", "SEL366", " sel-366 ", "270a92xk"]) expect(validateAccessPassword(ok)).toBeNull();
-    for (const bad of ["abc", "12345", "123456", "aaaaaa", "abcdef", "password", "ab cd!", "čšž123", "a".repeat(13) + "1"]) {
+    for (const ok of ["29gt12", "SEL366", " sel-366 ", "0o1il9"]) expect(validateAccessPassword(ok)).toBeNull();
+    for (const bad of ["abc", "12345", "123456", "aaaaaa", "abcdef", "password", "ab cd!", "čšž123", "270a92xk", "a".repeat(13) + "1"]) {
       expect(validateAccessPassword(bad), bad).not.toBeNull();
     }
   });
 
-  it("generates codes the marketing form accepts", () => {
-    for (let i = 0; i < 200; i++) expect(generatePreviewCode()).toMatch(CODE_PATTERN);
+  it("every password that can be set is a code the marketing form accepts", () => {
+    for (let i = 0; i < 200; i++) expect(generateAccessPassword()).toMatch(CODE_PATTERN);
+    for (const typed of ["29gt12", "SEL366", " sel-366 ", "0o1il9"]) expect(normalizePassword(typed).toUpperCase()).toMatch(CODE_PATTERN);
   });
 
   it("validates, slugifies and reserves slugs", () => {
@@ -60,12 +61,14 @@ describe("crypto + slug helpers", () => {
 
 describe("createSite", () => {
   it("stores only hashes, host and a 14-day expiry", async () => {
-    const { site, password, code, apiToken } = await make();
+    const { site, password, apiToken } = await make();
     expect(site.host).toBe("acme.spletne.com");
     expect(site.contactEmail).toBe("owner@acme.si");
     expect(site.expiresAt.getTime() - site.createdAt.getTime()).toBe(PREVIEW_DAYS * DAY);
     const stored = JSON.stringify(site);
-    for (const secret of [password, code, apiToken]) expect(stored).not.toContain(secret);
+    for (const secret of [password, apiToken]) expect(stored).not.toContain(secret);
+    // the spletne.com code is the password, stored only as a keyed hash
+    expect(site.codeHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("rejects reserved and duplicate slugs", async () => {
@@ -122,13 +125,37 @@ describe("verifySitePassword", () => {
   });
 });
 
-describe("resolvePreviewCode", () => {
-  it("resolves a valid code to the host, ignoring case/spacing", async () => {
+describe("resolvePreviewCode (the code is the client password)", () => {
+  it("resolves the password to the host, ignoring case/spacing/dashes, and hands out a login ticket", async () => {
     const c = await make();
-    expect(await resolvePreviewCode(deps, { code: ` ${c.code.toLowerCase()} `, ip: "2.2.2.2" })).toEqual({ found: true, host: "acme.spletne.com" });
+    const typed = ` ${c.password.slice(0, 3).toLowerCase()}-${c.password.slice(3).toLowerCase()} `;
+    const r = await resolvePreviewCode(deps, { code: typed, ip: "2.2.2.2" });
+    expect(r).toMatchObject({ found: true, host: "acme.spletne.com" });
+    expect(r.found && r.ticket).toMatch(/^spl_/);
+    expect((await deps.store.getSiteBySlug("acme"))?.codeHash).toBe(hashCode(c.password, deps.codePepper));
   });
 
-  it("returns an identical miss for bad format and unknown code, then rate-limits", async () => {
+  it("follows a rotated password: the old one stops resolving, the new one resolves", async () => {
+    const c = await make();
+    const fresh = await rotatePassword(deps, "acme");
+    expect(await resolvePreviewCode(deps, { code: c.password, ip: "2.2.2.3" })).toEqual({ found: false });
+    expect(await resolvePreviewCode(deps, { code: fresh, ip: "2.2.2.3" })).toMatchObject({ found: true });
+    const typed = await rotatePassword(deps, "acme", "sel-366");
+    expect(typed).toBe("SEL366");
+    expect(await resolvePreviewCode(deps, { code: "sel366", ip: "2.2.2.3" })).toMatchObject({ found: true, host: "acme.spletne.com" });
+  });
+
+  it("refuses a typed password that another preview already uses, and writes nothing", async () => {
+    const other = await make("other");
+    const mine = await make("acme");
+    await expect(rotatePassword(deps, "acme", other.password)).rejects.toBeInstanceOf(PasswordInUseError);
+    expect(await verifyPasswordHash(normalizePassword(mine.password), (await deps.store.getSiteBySlug("acme"))!.passwordHash)).toBe(true);
+    expect(await resolvePreviewCode(deps, { code: mine.password, ip: "2.2.2.4" })).toMatchObject({ found: true, host: "acme.spletne.com" });
+    // keeping your own password is not a collision
+    expect(await rotatePassword(deps, "acme", mine.password)).toBe(mine.password);
+  });
+
+  it("returns an identical miss for bad format and unknown code, then rate-limits per ip", async () => {
     await make();
     expect(await resolvePreviewCode(deps, { code: "!!", ip: "3.3.3.3" })).toEqual({ found: false });
     expect(await resolvePreviewCode(deps, { code: "AAAAAA", ip: "3.3.3.3" })).toEqual({ found: false });
@@ -136,9 +163,64 @@ describe("resolvePreviewCode", () => {
     expect(await resolvePreviewCode(deps, { code: "AAAAAA", ip: "3.3.3.3" })).toMatchObject({ found: false, limited: true });
   });
 
-  it("does not resolve drafts or deleted sites", async () => {
+  it("also has a global miss budget: many ips guessing in turn lock everyone out until the window passes", async () => {
+    const c = await make();
+    for (let i = 0; i < CODE_GLOBAL_LOCKOUT.maxFailures; i++) await resolvePreviewCode(deps, { code: "AAAAAA", ip: `9.9.${Math.floor(i / 250)}.${i % 250}` });
+    // even the correct code from a fresh ip is refused now
+    expect(await resolvePreviewCode(deps, { code: c.password, ip: "8.8.8.8" })).toMatchObject({ found: false, limited: true });
+    advance(CODE_GLOBAL_LOCKOUT.windowMs + 1000);
+    expect(await resolvePreviewCode(deps, { code: c.password, ip: "8.8.8.8" })).toMatchObject({ found: true });
+  });
+
+  it("does not resolve drafts or deleted sites (a deleted site's password is free again)", async () => {
     const d = await createSite(deps, { slug: "drafty", businessName: "D", contactEmail: "d@d.si", status: "draft" });
-    expect(await resolvePreviewCode(deps, { code: d.code, ip: "4.4.4.4" })).toEqual({ found: false });
+    expect(await resolvePreviewCode(deps, { code: d.password, ip: "4.4.4.4" })).toEqual({ found: false });
+    const e = await make();
+    await markDeleted(deps, "acme");
+    expect(await resolvePreviewCode(deps, { code: e.password, ip: "4.4.4.5" })).toEqual({ found: false });
+    const x = await make("fresh");
+    expect(await rotatePassword(deps, "fresh", e.password)).toBe(e.password);
+    expect(x.site.slug).toBe("fresh");
+  });
+});
+
+describe("login tickets (spletne.com -> preview)", () => {
+  const redeem = (c: { apiToken: string; site: { host: string } }, ticket: string) =>
+    redeemTicket(deps, { token: c.apiToken, host: c.site.host, ticket });
+  const issue = async (c: { password: string }, ip = "1.1.1.1") => {
+    const r = await resolvePreviewCode(deps, { code: c.password, ip });
+    if (!r.found || !r.ticket) throw new Error("expected a ticket");
+    return r.ticket;
+  };
+
+  it("logs the visitor in once, for the right site only", async () => {
+    const c = await make();
+    const other = await make("other");
+    const ticket = await issue(c);
+    expect(await redeem(other, ticket)).toEqual({ ok: false, reason: "invalid" }); // another site's token and host
+    expect(await redeem(c, ticket)).toMatchObject({ ok: true, siteId: c.site.id, notAfter: Math.floor((clock.getTime() + PREVIEW_DAYS * DAY) / 1000) });
+    expect(await redeem(c, ticket)).toEqual({ ok: false, reason: "invalid" }); // used up
+    expect(await redeemTicket(deps, { token: "nope", host: c.site.host, ticket: await issue(c) })).toEqual({ ok: false, reason: "invalid" });
+    expect(await redeemTicket(deps, { token: c.apiToken, host: "evil.spletne.com", ticket: await issue(c) })).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("expires after a minute and never works for a made-up value", async () => {
+    const c = await make();
+    const ticket = await issue(c);
+    advance(TICKET_TTL_MS + 1000);
+    expect(await redeem(c, ticket)).toEqual({ ok: false, reason: "invalid" });
+    expect(await redeem(c, "spl_" + "x".repeat(43))).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("is only issued for a live preview; an expired or disabled one just gets its host (the gate says expired)", async () => {
+    const c = await make();
+    advance(PREVIEW_DAYS * DAY + 1000);
+    const r = await resolvePreviewCode(deps, { code: c.password, ip: "5.5.5.5" });
+    expect(r).toEqual({ found: true, host: "acme.spletne.com" });
+    const d = await createSite(deps, { slug: "late", businessName: "L", contactEmail: "l@l.si" });
+    const ticket = await issue(d);
+    advance(PREVIEW_DAYS * DAY + 1000);
+    expect(await redeem(d, ticket)).toEqual({ ok: false, reason: "expired" });
   });
 });
 
@@ -303,5 +385,43 @@ describe("client requests (delete / reserve)", () => {
     expect(cleanText("a\u0007b\nc", 50, true)).toBe("a b\nc");
     expect(cleanText("  " + "x".repeat(20) + "  ", 5)).toBe("xxxxx");
     expect(DELETE_GRACE_DAYS).toBe(3);
+  });
+});
+
+describe("syncCodesFromPasswords (one-off migration)", () => {
+  /** Rebuilds the state of a site created before the code became the password. */
+  const legacy = async (slug: string, patch: Parameters<Deps["store"]["updateSite"]>[1] = {}) => {
+    const c = await make(slug);
+    await deps.store.updateSite(slug, { codeHash: hashCode(`OLD${slug}`.slice(0, 6).toUpperCase().padEnd(6, "2"), deps.codePepper), ...patch });
+    return c;
+  };
+
+  it("dry run reports and writes nothing; apply makes the password open the preview", async () => {
+    const a = await legacy("alpha");
+    expect(await resolvePreviewCode(deps, { code: a.password, ip: "1.0.0.1" })).toEqual({ found: false });
+    const dry = await syncCodesFromPasswords(deps, { apply: false });
+    expect(dry.updated).toEqual(["alpha"]);
+    expect(await resolvePreviewCode(deps, { code: a.password, ip: "1.0.0.2" })).toEqual({ found: false });
+    const done = await syncCodesFromPasswords(deps, { apply: true });
+    expect(done.updated).toEqual(["alpha"]);
+    expect(await resolvePreviewCode(deps, { code: a.password, ip: "1.0.0.3" })).toMatchObject({ found: true, host: "alpha.spletne.com" });
+    expect((await syncCodesFromPasswords(deps, { apply: true })).unchanged).toEqual(["alpha"]); // idempotent
+  });
+
+  it("skips what it cannot do and says why, slugs only", async () => {
+    await legacy("nocipher", { passwordCipher: undefined });
+    await legacy("badsecret", { passwordCipher: sealSecret("ABC234", "z".repeat(32)) });
+    await legacy("long", { passwordCipher: sealSecret("ABC234XY", deps.codePepper) });
+    const one = await legacy("one");
+    await legacy("two", { passwordCipher: sealSecret(one.password, deps.codePepper) });
+    await make("deleted");
+    await markDeleted(deps, "deleted");
+    const r = await syncCodesFromPasswords(deps, { apply: true });
+    expect(r.noStoredPassword).toEqual(["nocipher"]);
+    expect(r.undecryptable).toEqual(["badsecret"]);
+    expect(r.notSixCharacters).toEqual(["long"]);
+    expect(r.updated).toEqual(["one"]);
+    expect(r.collisions).toEqual(["two"]);
+    expect(JSON.stringify(r)).not.toContain(one.password);
   });
 });

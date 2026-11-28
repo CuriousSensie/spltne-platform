@@ -30,7 +30,6 @@ export async function POST(request: Request): Promise<Response> {
         host: created.site.host,
         expiresAt: created.site.expiresAt,
         password: created.password,
-        code: created.code,
         apiToken: created.apiToken,
         revalidateToken: revalidateToken(requireEnv("REVALIDATE_MASTER"), created.site.slug),
       },

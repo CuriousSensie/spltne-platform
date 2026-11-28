@@ -3,7 +3,6 @@ import {
   dummyPasswordCheck,
   generateApiToken,
   generateAccessPassword,
-  generatePreviewCode,
   hashCode,
   hashPassword,
   hashToken,
@@ -23,12 +22,27 @@ export const PREVIEW_DAYS = 14;
 
 /** A password the admin typed in was rejected; the message is safe to show. */
 export class InvalidPasswordError extends Error {}
+/** Another preview already uses this password (it doubles as the spletne.com code, which must be unique). */
+export class PasswordInUseError extends Error {
+  constructor() {
+    super("That password is already used by another preview. Choose another one.");
+    this.name = "PasswordInUseError";
+  }
+}
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** 5 failures per (site, ip) in 15 minutes locks that ip out for the rest of the window. */
 export const LOCKOUT = { maxFailures: 5, windowMs: 15 * 60 * 1000 };
-/** Preview-code guessing from spletne.com: 10 misses per ip per 15 minutes. */
+/** Code guessing from spletne.com: 10 misses per ip per 15 minutes. */
 export const CODE_LOCKOUT = { maxFailures: 10, windowMs: 15 * 60 * 1000 };
+/**
+ * The code is also the client password, and a guess hits ANY live preview, so there is a budget across all
+ * visitors too: 300 misses per hour in total, then every lookup is refused until the window passes.
+ */
+export const CODE_GLOBAL_LOCKOUT = { maxFailures: 300, windowMs: 60 * 60 * 1000 };
+const CODE_GLOBAL_KEY = "code|*";
+/** A login ticket (spletne.com -> preview) is valid for one minute and one use. */
+export const TICKET_TTL_MS = 60 * 1000;
 
 export interface Deps {
   store: Store;
@@ -86,45 +100,69 @@ export async function verifySitePassword(
 // ---------- preview code (called by spletne.com) ----------
 
 export type ResolveOutcome =
-  | { found: true; host: string }
+  | { found: true; host: string; /** One-time login pass; only for a preview that is live right now. */ ticket?: string }
   | { found: false; limited?: boolean; retryAfterSec?: number };
 
+const retryAfter = (last: Date, windowMs: number, now: Date): number =>
+  Math.max(1, Math.ceil((last.getTime() + windowMs - now.getTime()) / 1000));
+
+/**
+ * The client typed their password on spletne.com. Finds the preview, and for a live one also issues a login ticket
+ * so the visitor lands inside the preview without typing it again.
+ */
 export async function resolvePreviewCode(
   deps: Deps,
   input: { code: string; ip: string },
 ): Promise<ResolveOutcome> {
   const now = nowOf(deps);
   const key = `code|${input.ip}`;
-  const { count, last } = await deps.store.countFailures(
-    key,
-    new Date(now.getTime() - CODE_LOCKOUT.windowMs),
-  );
-  if (count >= CODE_LOCKOUT.maxFailures && last) {
-    return {
-      found: false,
-      limited: true,
-      retryAfterSec: Math.max(1, Math.ceil((last.getTime() + CODE_LOCKOUT.windowMs - now.getTime()) / 1000)),
-    };
+  const [mine, all] = await Promise.all([
+    deps.store.countFailures(key, new Date(now.getTime() - CODE_LOCKOUT.windowMs)),
+    deps.store.countFailures(CODE_GLOBAL_KEY, new Date(now.getTime() - CODE_GLOBAL_LOCKOUT.windowMs)),
+  ]);
+  if (mine.count >= CODE_LOCKOUT.maxFailures && mine.last) {
+    return { found: false, limited: true, retryAfterSec: retryAfter(mine.last, CODE_LOCKOUT.windowMs, now) };
+  }
+  if (all.count >= CODE_GLOBAL_LOCKOUT.maxFailures && all.last) {
+    return { found: false, limited: true, retryAfterSec: retryAfter(all.last, CODE_GLOBAL_LOCKOUT.windowMs, now) };
   }
   const code = normalizeCode(input.code);
   const site = CODE_PATTERN.test(code)
     ? await deps.store.getSiteByCodeHash(hashCode(code, deps.codePepper))
     : null;
   if (!site || site.status === "deleted" || site.status === "draft") {
-    await deps.store.recordFailure(key, now);
+    await Promise.all([deps.store.recordFailure(key, now), deps.store.recordFailure(CODE_GLOBAL_KEY, now)]);
     return { found: false };
   }
   await deps.store.clearFailures(key);
-  return { found: true, host: site.host };
+  if (site.status !== "live" || site.expiresAt <= now) return { found: true, host: site.host };
+  const ticket = generateApiToken();
+  await deps.store.insertTicket({ hash: hashToken(ticket), slug: site.slug, expiresAt: new Date(now.getTime() + TICKET_TTL_MS) });
+  return { found: true, host: site.host, ticket };
+}
+
+/**
+ * Called by a preview's gate when a visitor arrives with a ticket. Same site authentication as the password check
+ * (the site's bearer token and its host); the ticket is used up whatever happens next.
+ */
+export async function redeemTicket(
+  deps: Deps,
+  input: { token: string; host: string; ticket: string },
+): Promise<VerifyOutcome> {
+  const now = nowOf(deps);
+  const site = await deps.store.getSiteByTokenHash(hashToken(input.token));
+  if (!site || site.host !== input.host.toLowerCase()) return { ok: false, reason: "invalid" };
+  if (site.status === "deleted" || site.status === "expired" || site.expiresAt <= now) return { ok: false, reason: "expired" };
+  if (!(await deps.store.consumeTicket(hashToken(input.ticket), site.slug, now))) return { ok: false, reason: "invalid" };
+  return { ok: true, siteId: site.id, notAfter: Math.floor(site.expiresAt.getTime() / 1000) };
 }
 
 // ---------- site management ----------
 
 export interface CreatedSite {
   site: SiteRecord;
-  /** Plaintext secrets: returned once, never stored. */
+  /** Plaintext secrets: returned once, never stored. The password is also the code typed on spletne.com. */
   password: string;
-  code: string;
   apiToken: string;
 }
 
@@ -135,12 +173,11 @@ export async function createSite(
   const slugError = validateSlug(input.slug);
   if (slugError) throw new Error(slugError);
   const now = nowOf(deps);
-  const password = generateAccessPassword();
   const apiToken = generateApiToken();
 
-  // Codes are short; on the rare unique-index collision, draw a new one.
+  // The password doubles as the spletne.com code, which is unique; on the rare collision draw another password.
   for (let attempt = 0; attempt < 5; attempt++) {
-    const code = generatePreviewCode();
+    const password = generateAccessPassword();
     const site: SiteRecord = {
       id: crypto.randomUUID(),
       slug: input.slug,
@@ -150,7 +187,7 @@ export async function createSite(
       passwordHash: await hashPassword(normalizePassword(password)),
       passwordCipher: sealSecret(password, deps.codePepper),
       passwordSetAt: now,
-      codeHash: hashCode(code, deps.codePepper),
+      codeHash: hashCode(password, deps.codePepper),
       apiTokenHash: hashToken(apiToken),
       status: input.status ?? "live",
       createdAt: now,
@@ -158,30 +195,45 @@ export async function createSite(
     };
     try {
       await deps.store.insertSite(site);
-      return { site, password, code, apiToken };
+      return { site, password, apiToken };
     } catch (error) {
       if (error instanceof DuplicateError && error.field.toLowerCase().includes("code")) continue;
       throw error;
     }
   }
-  throw new Error("Could not allocate a unique preview code");
+  throw new Error("Could not allocate a unique password");
 }
 
-/** Sets the client password: the one the admin chose (validated), or a fresh random one. Returned for one-time display. */
+/**
+ * Sets the client password (also the code on spletne.com): the one the admin chose (validated), or a fresh random one.
+ * Returned for one-time display. A typed password that another preview already uses is refused.
+ */
 export async function rotatePassword(deps: Deps, slug: string, chosen?: string): Promise<string> {
   const custom = chosen?.trim();
   if (custom) {
     const problem = validateAccessPassword(custom);
     if (problem) throw new InvalidPasswordError(problem);
   }
-  const password = custom ? normalizePassword(custom).toUpperCase() : generateAccessPassword();
-  const ok = await deps.store.updateSite(slug, {
-    passwordHash: await hashPassword(normalizePassword(password)),
-    passwordCipher: sealSecret(password, deps.codePepper),
-    passwordSetAt: nowOf(deps),
-  });
-  if (!ok) throw new Error(`Unknown site: ${slug}`);
-  return password;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const password = custom ? normalizePassword(custom).toUpperCase() : generateAccessPassword();
+    try {
+      const ok = await deps.store.updateSite(slug, {
+        passwordHash: await hashPassword(normalizePassword(password)),
+        passwordCipher: sealSecret(password, deps.codePepper),
+        passwordSetAt: nowOf(deps),
+        codeHash: hashCode(password, deps.codePepper),
+      });
+      if (!ok) throw new Error(`Unknown site: ${slug}`);
+      return password;
+    } catch (error) {
+      if (error instanceof DuplicateError) {
+        if (custom) throw new PasswordInUseError();
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error("Could not allocate a unique password");
 }
 
 /**
@@ -224,9 +276,61 @@ export function effectiveStatus(site: Pick<SiteRecord, "status" | "expiresAt">, 
  * site record are blanked. The slug/host row stays as a tombstone so the address cannot be handed out again.
  */
 export async function markDeleted(deps: Deps, slug: string): Promise<void> {
-  await deps.store.updateSite(slug, { status: "deleted", contactEmail: "", businessName: "(deleted)" });
+  const site = await deps.store.getSiteBySlug(slug);
+  await deps.store.updateSite(slug, {
+    status: "deleted",
+    contactEmail: "",
+    businessName: "(deleted)",
+    // The password stops working as a code, and its value is free for another preview again.
+    ...(site ? { codeHash: `deleted-${site.id}` } : {}),
+  });
   await deps.store.deleteContent(slug);
   await deps.store.deleteRequestsFor(slug);
+}
+
+// ---------- one-off migration: earlier previews have a random code that is not their password ----------
+
+export interface SyncCodesReport {
+  /** Codes now (or, in a dry run, that would be) set from the stored password. */
+  updated: string[];
+  unchanged: string[];
+  /** No stored copy of the password (set before it could be viewed): press "Set password" in the admin once. */
+  noStoredPassword: string[];
+  /** The stored password cannot be decrypted with the current server secret. */
+  undecryptable: string[];
+  /** Not exactly 6 letters/digits (set before the 6-character rule): set a new password in the admin. */
+  notSixCharacters: string[];
+  /** Another preview already has the same password: set a new one for one of them. */
+  collisions: string[];
+}
+
+/**
+ * Makes the spletne.com code of every live/draft/expired preview equal to its current password, using the encrypted
+ * copy the admin keeps for display. Slugs only in the report, never passwords. Dry run unless `apply`.
+ */
+export async function syncCodesFromPasswords(deps: Deps, opts: { apply: boolean }): Promise<SyncCodesReport> {
+  const report: SyncCodesReport = { updated: [], unchanged: [], noStoredPassword: [], undecryptable: [], notSixCharacters: [], collisions: [] };
+  for (const site of await deps.store.listSites()) {
+    if (site.status === "deleted") continue;
+    if (!site.passwordCipher) { report.noStoredPassword.push(site.slug); continue; }
+    const password = openSecret(site.passwordCipher, deps.codePepper);
+    if (password === null) { report.undecryptable.push(site.slug); continue; }
+    if (!CODE_PATTERN.test(normalizeCode(password))) { report.notSixCharacters.push(site.slug); continue; }
+    const codeHash = hashCode(password, deps.codePepper);
+    if (codeHash === site.codeHash) { report.unchanged.push(site.slug); continue; }
+    const owner = await deps.store.getSiteByCodeHash(codeHash);
+    if (owner && owner.slug !== site.slug) { report.collisions.push(site.slug); continue; }
+    if (opts.apply) {
+      try {
+        await deps.store.updateSite(site.slug, { codeHash });
+      } catch (error) {
+        if (error instanceof DuplicateError) { report.collisions.push(site.slug); continue; }
+        throw error;
+      }
+    }
+    report.updated.push(site.slug);
+  }
+  return report;
 }
 
 // ---------- client requests (delete / reserve), sent from the preview's "next steps" block ----------
@@ -364,22 +468,6 @@ export async function readPublished(
 }
 
 // ---------- access management ----------
-
-/** New preview code for spletne.com. Old one stops working immediately. */
-export async function rotateCode(deps: Deps, slug: string): Promise<string> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = generatePreviewCode();
-    try {
-      const ok = await deps.store.updateSite(slug, { codeHash: hashCode(code, deps.codePepper) });
-      if (!ok) throw new Error(`Unknown site: ${slug}`);
-      return code;
-    } catch (error) {
-      if (error instanceof DuplicateError) continue;
-      throw error;
-    }
-  }
-  throw new Error("Could not allocate a unique preview code");
-}
 
 export async function disableSite(deps: Deps, slug: string): Promise<void> {
   const ok = await deps.store.updateSite(slug, { status: "expired" });

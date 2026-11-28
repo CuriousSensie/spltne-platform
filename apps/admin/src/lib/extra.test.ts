@@ -3,7 +3,7 @@ import { z } from "zod";
 import { validateAgainstSchema } from "./content-validate";
 import { notifySite, revalidateToken } from "./revalidate";
 import { createMemoryStore } from "./memory-store";
-import { createSite, disableSite, resolvePreviewCode, rotateCode, type Deps } from "./services";
+import { createSite, disableSite, resolvePreviewCode, rotatePassword, type Deps } from "./services";
 
 const schema = z.toJSONSchema(
   z.object({ title: z.object({ before: z.string().max(10), em: z.string().optional() }), faq: z.array(z.object({ q: z.string() })).max(2) }),
@@ -43,13 +43,13 @@ describe("revalidate", () => {
 
 describe("access management", () => {
   const deps: Deps = { store: createMemoryStore(), rootDomain: "spletne.com", codePepper: "p".repeat(32) };
-  it("rotating the code kills the old one; disabling locks the site", async () => {
+  it("rotating the password kills the old code; disabling locks the site", async () => {
     const c = await createSite(deps, { slug: "acme", businessName: "A", contactEmail: "a@a.si" });
-    const fresh = await rotateCode(deps, "acme");
-    expect(await resolvePreviewCode(deps, { code: c.code, ip: "7.7.7.7" })).toEqual({ found: false });
+    const fresh = await rotatePassword(deps, "acme");
+    expect(await resolvePreviewCode(deps, { code: c.password, ip: "7.7.7.7" })).toEqual({ found: false });
     expect(await resolvePreviewCode(deps, { code: fresh, ip: "7.7.7.7" })).toMatchObject({ found: true });
     await disableSite(deps, "acme");
     expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("expired");
-    await expect(rotateCode(deps, "nope")).rejects.toThrow(/Unknown site/);
+    await expect(rotatePassword(deps, "nope")).rejects.toThrow(/Unknown site/);
   });
 });

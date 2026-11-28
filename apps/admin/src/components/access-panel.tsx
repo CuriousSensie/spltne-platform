@@ -115,7 +115,7 @@ export function AccessPanel({ slug, host, email, viewable, setAt }: Props) {
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               placeholder="Leave empty to generate one"
-              maxLength={12}
+              maxLength={6}
               autoFocus
               autoComplete="off"
               autoCapitalize="characters"
@@ -124,7 +124,7 @@ export function AccessPanel({ slug, host, email, viewable, setAt }: Props) {
               aria-describedby="access-password-hint"
             />
             <p id="access-password-hint" className="hint">
-              Set the password yourself OR leave empty to generate a password like 29GT12.
+              6 letters or digits, like 29GT12. Leave empty to generate one. This is also the code your client types on spletne.com, which opens the preview and signs them in.
             </p>
           </div>
           <p role="alert">The current password stops working immediately. Nothing is emailed; you pass the new one on yourself.</p>

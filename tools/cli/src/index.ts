@@ -17,6 +17,7 @@ const USAGE = `spletne <command>
   sync-schema <slug>        push src/content.ts schema + defaults to the admin
   lint <slug>               fail on hard-coded visible text in JSX
   teardown <slug> --yes     delete Vercel project + mark deleted + remove folder
+  sync-codes [--apply]      make every preview's spletne.com code equal its password (dry run without --apply)
   create-admin <email>      create a partner login (password printed once)
 Env: ADMIN_URL, ADMIN_API_KEY, [VC_TOKEN, VC_TEAM_ID, VC_GIT_REPO]`;
 
@@ -41,7 +42,7 @@ async function newSite(slug: string, values: { name?: string; email?: string; ve
   const dir = siteDir(slug);
   await copyScaffold(join(ROOT, "templates", "scaffold"), dir, slug);
   try {
-    const created = await api<{ host: string; password: string; code: string; apiToken: string; revalidateToken: string; expiresAt: string }>(
+    const created = await api<{ host: string; password: string; apiToken: string; revalidateToken: string; expiresAt: string }>(
       cfg, "POST", "/api/admin/sites", { slug, businessName: values.name, contactEmail: values.email },
     );
     const env: SiteEnv = {
@@ -64,7 +65,7 @@ async function newSite(slug: string, values: { name?: string; email?: string; ve
 
     await syncSchema(slug);
     console.log(`Created ${created.host} (expires ${created.expiresAt}). Edit sites/${slug}/src, then \`spletne lint ${slug}\`.`);
-    if (values["show-secrets"]) console.log(`password: ${created.password}\ncode: ${created.code}`);
+    if (values["show-secrets"]) console.log(`password: ${created.password}`);
     else console.log("Open the site in the admin and press “Set password” to create the client password.");
   } catch (error) {
     // Don't leave a half-created folder behind that blocks a retry.
@@ -78,7 +79,7 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: {
       name: { type: "string" }, email: { type: "string" },
-      vercel: { type: "boolean" }, yes: { type: "boolean" }, "show-secrets": { type: "boolean" },
+      vercel: { type: "boolean" }, yes: { type: "boolean" }, apply: { type: "boolean" }, "show-secrets": { type: "boolean" },
     },
   });
   const [command, arg] = positionals;
@@ -99,6 +100,12 @@ async function main(): Promise<void> {
       await api(apiConfig(), "DELETE", `/api/admin/sites/${slug}`);
       if (await exists(siteDir(slug))) await removeDir(siteDir(slug));
       console.log(`Torn down ${slug}`);
+      return;
+    }
+    case "sync-codes": {
+      const report = await api<Record<string, string[]>>(apiConfig(), "POST", "/api/admin/migrate-codes", { apply: Boolean(values.apply) });
+      console.log(values.apply ? "APPLIED" : "DRY RUN (add --apply to write)");
+      for (const [kind, slugs] of Object.entries(report)) console.log(`${kind}: ${slugs.length}${slugs.length ? `  ${slugs.join(", ")}` : ""}`);
       return;
     }
     case "create-admin": {

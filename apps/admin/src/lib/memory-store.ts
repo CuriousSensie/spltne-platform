@@ -1,4 +1,4 @@
-import { DuplicateError, type AdminRecord, type ContentRecord, type SiteRecord, type SiteRequest, type Store } from "./types";
+import { DuplicateError, type AdminRecord, type ContentRecord, type SiteRecord, type SiteRequest, type Store, type TicketRecord } from "./types";
 
 /** In-memory Store for tests and offline dev. Mirrors the Mongo unique indexes. */
 export function createMemoryStore(): Store {
@@ -7,6 +7,7 @@ export function createMemoryStore(): Store {
   const admins = new Map<string, AdminRecord>();
   const failures = new Map<string, Date[]>();
   const requests = new Map<string, SiteRequest>();
+  const tickets = new Map<string, TicketRecord>();
   const find = (pred: (s: SiteRecord) => boolean) => [...sites.values()].find(pred) ?? null;
 
   return {
@@ -22,6 +23,7 @@ export function createMemoryStore(): Store {
     async updateSite(slug, patch) {
       const s = sites.get(slug);
       if (!s) return false;
+      if (patch.codeHash && find((o) => o.slug !== slug && o.codeHash === patch.codeHash)) throw new DuplicateError("code");
       sites.set(slug, { ...s, ...patch });
       return true;
     },
@@ -66,6 +68,13 @@ export function createMemoryStore(): Store {
     },
     async deleteRequestsFor(slug) {
       for (const [id, r] of requests) if (r.slug === slug) requests.delete(id);
+    },
+    async insertTicket(ticket) { tickets.set(ticket.hash, { ...ticket }); },
+    async consumeTicket(hash, slug, now) {
+      const t = tickets.get(hash);
+      if (!t || t.slug !== slug) return false;
+      tickets.delete(hash);
+      return t.expiresAt > now;
     },
   };
 }

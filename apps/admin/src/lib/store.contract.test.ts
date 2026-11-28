@@ -31,7 +31,7 @@ function contract(name: string, make: () => Promise<{ store: Store; close?: () =
       const login = (password: string) => verifySitePassword(deps, { token: c.apiToken, host: c.site.host, password, ip: "5.5.5.5" });
       for (let i = 0; i < 5; i++) expect(await login("nope")).toMatchObject({ reason: "invalid" });
       expect(await login(c.password)).toMatchObject({ ok: false, reason: "locked" });
-      expect(await resolvePreviewCode(deps, { code: c.code, ip: "6.6.6.6" })).toEqual({ found: true, host: "bravo.spletne.com" });
+      expect(await resolvePreviewCode(deps, { code: c.password, ip: "6.6.6.6" })).toMatchObject({ found: true, host: "bravo.spletne.com" });
     });
 
     it("expires by date and extends", async () => {
@@ -69,6 +69,24 @@ function contract(name: string, make: () => Promise<{ store: Store; close?: () =
       await store.deleteRequestsFor("alpha");
       expect(await store.listRequests({ slug: "alpha" })).toEqual([]);
       expect(await store.listRequests({ slug: "bravo" })).toHaveLength(1);
+    });
+
+    it("keeps the code (password hash) unique on update, and uses a login ticket exactly once", async () => {
+      const a = await store.getSiteBySlug("alpha");
+      const b = await store.getSiteBySlug("bravo");
+      if (!a || !b) throw new Error("fixtures missing");
+      await expect(store.updateSite("bravo", { codeHash: a.codeHash })).rejects.toBeInstanceOf(DuplicateError);
+      expect(await store.updateSite("bravo", { codeHash: b.codeHash })).toBe(true); // its own value is fine
+
+      const now = new Date("2026-11-24T10:00:00Z");
+      const later = new Date(now.getTime() + 61_000);
+      await store.insertTicket({ hash: "t-ok", slug: "alpha", expiresAt: new Date(now.getTime() + 60_000) });
+      expect(await store.consumeTicket("t-ok", "bravo", now)).toBe(false); // another site cannot use it
+      expect(await store.consumeTicket("t-ok", "alpha", now)).toBe(true);
+      expect(await store.consumeTicket("t-ok", "alpha", now)).toBe(false); // single use
+      await store.insertTicket({ hash: "t-old", slug: "alpha", expiresAt: new Date(now.getTime() + 60_000) });
+      expect(await store.consumeTicket("t-old", "alpha", later)).toBe(false); // expired
+      expect(await store.consumeTicket("missing", "alpha", now)).toBe(false);
     });
 
     it("stores admins uniquely by email", async () => {
