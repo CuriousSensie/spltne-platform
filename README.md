@@ -12,6 +12,7 @@ spletne.com (../site)      app.spletne.com (apps/admin)          <slug>.spletne.
 |---|---|
 | `packages/guard` | `proxy.ts` factory + password gate: nothing is served before login (pages, `_next/static`, assets, server actions), host-bound signed sessions, noindex/no-store headers, deny-all `robots.txt` naming AI crawlers, Turnstile hook |
 | `packages/content` | `defineContent` (zod → JSON Schema for the admin form), `resolveContent`, content client, JSX hard-coded-text linter |
+| `packages/next-steps` | the block under every site's footer: days left, "Delete website" and "Reserve (20 €)" pop-ups; same copy on every preview; posts to the admin |
 | `apps/admin` | Mongo-backed control plane: password verify, code resolve, content API, partner UI (sites, access, text editor, publish); emails via Resend |
 | `templates/scaffold` | what every new site starts from |
 | `tools/cli` | `spletne new-site / sync-schema / lint / teardown / create-admin` |
@@ -31,6 +32,9 @@ Rules for generated sites (put these in the generation prompt): no string litera
 
 ## Checks
 `pnpm test` (unit), `pnpm typecheck`, `pnpm e2e`. Real-Mongo contract tests run when `MONGO_TEST_URI` is set.
+
+## Client requests
+A client's Delete / Reserve click is stored in the admin (home page "Needs attention", and on the site's page) and mailed to `NOTIFY_EMAIL` via Resend. Delete does not lock the site: keep it 2-3 days, then `spletne teardown <slug> --yes` (also blanks the client's name and email and drops their requests; remove the client's assets from git history and the request emails from the inbox by hand). Reserve: reply with the Stripe payment link.
 
 ## Lifecycle (manual)
 A preview locks itself at its expiry date (login is refused, sessions end), no job needed. The partner extends or disables it in the admin. To remove a site for good: `spletne teardown <slug> --yes` (deletes the Vercel project, marks it deleted, removes the folder).
