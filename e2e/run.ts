@@ -129,8 +129,7 @@ async function main(): Promise<void> {
   const created = await cli(["new-site", SLUG, "--name", "E2E Demo d.o.o.", "--email", "owner@demo.si", "--show-secrets"]);
   check("cli new-site", created.code === 0, created.out);
   const password = created.out.match(/password: (\S+)/)?.[1] ?? "";
-  const code = created.out.match(/code: (\S+)/)?.[1] ?? "";
-  check("cli prints one-time secrets with --show-secrets", Boolean(password && code));
+  check("cli prints the one-time password with --show-secrets (it is also the spletne.com code)", /^[A-Z0-9]{6}$/.test(password) && !created.out.includes("code:"), created.out);
   const siteDir = join(ROOT, "sites", SLUG);
   const siteEnv = parseEnv(join(siteDir, ".env.local"));
   check("site .env.local has all secrets", ["SITE_SESSION_SECRET", "SITE_API_TOKEN", "SITE_REVALIDATE_TOKEN"].every((k) => (siteEnv[k] ?? "").length >= 32));
@@ -190,8 +189,9 @@ async function main(): Promise<void> {
   check("/api/revalidate rejects without token", revalNoAuth.status === 401, `${revalNoAuth.status}`);
 
   // 8. preview code resolve (what spletne.com will call)
-  const resolveRes = await fetch(`${ADMIN_URL}/api/preview-code/resolve`, { method: "POST", headers: { Authorization: `Bearer ${adminEnv.MARKETING_API_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ code, ip: "8.8.8.8" }) });
-  check("preview code resolves to the site host", ((await resolveRes.json()) as { host?: string }).host === SITE_HOST);
+  const resolveRes = await fetch(`${ADMIN_URL}/api/preview-code/resolve`, { method: "POST", headers: { Authorization: `Bearer ${adminEnv.MARKETING_API_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ code: password, ip: "8.8.8.8" }) });
+  const resolved = (await resolveRes.json()) as { host?: string; ticket?: string };
+  check("the password resolves to the site host and a one-time ticket", resolved.host === SITE_HOST && (resolved.ticket ?? "").length > 20);
 
   // 9. partner flow in a real browser
   const chromeDir = readdirSync(join(homedir(), ".cache/ms-playwright")).filter((d) => d.startsWith("chromium-")).sort().at(-1) as string;
@@ -313,16 +313,33 @@ async function main(): Promise<void> {
       PREVIEW_ROOT_DOMAIN: `localhost:${SITE_PORT}`, PREVIEW_SCHEME: "http",
     }, "marketing");
     await waitFor(MARKETING_PORT, "/", undefined, 120_000);
+    // `localhost` and `<slug>.localhost` are different sites for the browser (like spletne.com -> <slug>.spletne.com),
+    // so the SameSite=Strict session cookie is exercised the way it is in production.
+    const marketing = `http://localhost:${MARKETING_PORT}`;
     const mp = await (await browser.newContext()).newPage();
-    await mp.goto(`http://localhost:${MARKETING_PORT}/#preview`, { timeout: 120_000 });
+    const ticketUrls: string[] = [];
+    mp.on("request", (r) => { if (r.url().includes("/gate?t=")) ticketUrls.push(r.url()); });
+    await mp.goto(`${marketing}/#preview`, { timeout: 120_000 });
     await mp.locator('input[name=code]').fill("AAAAAA");
     await mp.locator("#preview button[type=submit]").click();
     await mp.getByText("Geslo je napačno").waitFor({ timeout: 60_000 });
     check("marketing site: unknown code shows the not-found message", true);
-    await mp.locator('input[name=code]').fill(code);
+    await mp.locator('input[name=code]').fill(password);
     await mp.locator("#preview button[type=submit]").click();
-    await mp.waitForURL(new RegExp(`^http://${SITE_HOST.replace(".", "\\.")}/gate`), { timeout: 60_000 });
-    check("marketing site: valid code redirects to the preview's gate", true);
+    await mp.getByText("Geslo je napačno").waitFor({ timeout: 60_000 });
+    check("marketing site: the password from before the rotation no longer opens the preview", true);
+    await mp.locator('input[name=code]').fill(newPw.toLowerCase());
+    await mp.locator("#preview button[type=submit]").click();
+    await mp.waitForURL(new RegExp(`^http://${SITE_HOST.replace(".", "\\.")}/(?!gate)`), { timeout: 60_000 });
+    check("marketing site: the code opens the preview already signed in (no second password)", await mp.getByText("Novo besedilo, ki ga je uredil partner.").isVisible() && !mp.url().includes("/gate"), mp.url());
+    const loggedIn = (await mp.context().cookies()).some((c) => c.name === "spl_session" && c.domain.includes("localhost"));
+    check("the preview's session cookie was set by the ticket handoff", loggedIn);
+    const used = await (await browser.newContext()).newPage();
+    await used.goto(ticketUrls[0] ?? "about:blank");
+    check("the same ticket link used again shows the password form", (await used.locator("input[name=password]").count()) === 1 && (await used.getByText("Povezava je potekla").count()) === 1);
+    const direct = await (await browser.newContext()).newPage();
+    await direct.goto(`http://${SITE_HOST}/`);
+    check("opening the preview link directly still asks for the password", direct.url().includes("/gate"), direct.url());
 
     // a draft that was not published must not be visible
     await p.goto(`${ADMIN_URL}/sites/${SLUG}/content`);
