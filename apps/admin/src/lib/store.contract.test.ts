@@ -51,6 +51,26 @@ function contract(name: string, make: () => Promise<{ store: Store; close?: () =
       expect(await store.getContent("alpha")).toBeNull();
     });
 
+    it("stores, filters, updates, counts and removes client requests", async () => {
+      const base = { status: "open" as const, message: "m", name: "", phone: "", contactEmail: "a@a.si", notified: false };
+      const t0 = new Date("2026-11-24T10:00:00Z");
+      await store.insertRequest({ ...base, id: "r1", slug: "alpha", kind: "delete", createdAt: t0 });
+      await store.insertRequest({ ...base, id: "r2", slug: "alpha", kind: "reserve", createdAt: new Date(t0.getTime() + 1000) });
+      await store.insertRequest({ ...base, id: "r3", slug: "bravo", kind: "delete", createdAt: new Date(t0.getTime() + 2000) });
+      expect((await store.listRequests({ slug: "alpha" })).map((r) => r.id)).toEqual(["r2", "r1"]);
+      expect((await store.listRequests({ status: "open" })).map((r) => r.id)).toEqual(["r3", "r2", "r1"]);
+      expect(await store.getRequest("r1")).toMatchObject({ slug: "alpha", kind: "delete", createdAt: t0 });
+      expect(await store.getRequest("nope")).toBeNull();
+      expect(await store.updateRequest("r1", { status: "handled", handledBy: "p", handledAt: t0 })).toBe(true);
+      expect(await store.updateRequest("nope", { status: "handled" })).toBe(false);
+      expect((await store.listRequests({ slug: "alpha", status: "open" })).map((r) => r.id)).toEqual(["r2"]);
+      expect(await store.countRequestsSince("alpha", new Date(t0.getTime() + 500))).toBe(1);
+      expect(await store.countRequestsSince("alpha", t0)).toBe(2);
+      await store.deleteRequestsFor("alpha");
+      expect(await store.listRequests({ slug: "alpha" })).toEqual([]);
+      expect(await store.listRequests({ slug: "bravo" })).toHaveLength(1);
+    });
+
     it("stores admins uniquely by email", async () => {
       await store.insertAdmin({ id: crypto.randomUUID(), email: "p@spletne.com", passwordHash: "h", createdAt: new Date() });
       expect((await store.getAdminByEmail("p@spletne.com"))?.email).toBe("p@spletne.com");

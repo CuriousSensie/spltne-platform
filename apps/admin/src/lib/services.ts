@@ -15,7 +15,9 @@ import {
   verifyPasswordHash,
 } from "./crypto";
 import { hostFor, validateSlug } from "./slug";
-import { DuplicateError, type SiteRecord, type SiteStatus, type Store } from "./types";
+import {
+  DuplicateError, type RequestKind, type SiteRecord, type SiteRequest, type SiteStatus, type Store,
+} from "./types";
 
 export const PREVIEW_DAYS = 14;
 
@@ -216,10 +218,102 @@ export function effectiveStatus(site: Pick<SiteRecord, "status" | "expiresAt">, 
   return site.status;
 }
 
-/** Called after the Vercel project was removed (see the `teardown` CLI command). */
+/**
+ * Called after the Vercel project was removed (see the `teardown` CLI command).
+ * Nothing about the client may remain: content and requests are dropped and the personal fields of the
+ * site record are blanked. The slug/host row stays as a tombstone so the address cannot be handed out again.
+ */
 export async function markDeleted(deps: Deps, slug: string): Promise<void> {
-  await deps.store.updateSite(slug, { status: "deleted" });
+  await deps.store.updateSite(slug, { status: "deleted", contactEmail: "", businessName: "(deleted)" });
   await deps.store.deleteContent(slug);
+  await deps.store.deleteRequestsFor(slug);
+}
+
+// ---------- client requests (delete / reserve), sent from the preview's "next steps" block ----------
+
+/** Per site: at most 5 new requests per hour, so a leaked session cannot flood our inbox. */
+export const REQUEST_LIMIT = { max: 5, windowMs: 60 * 60 * 1000 };
+/** We keep a site this long after a delete request before removing it by hand. Shown to the client and in the admin. */
+export const DELETE_GRACE_DAYS = 3;
+export const REQUEST_MAX = { message: 1000, name: 120, phone: 40 } as const;
+
+/** Trims, drops control characters (newlines and tabs stay in the message) and caps the length. */
+export function cleanText(value: string, max: number, multiline = false): string {
+  // eslint-disable-next-line no-control-regex -- the point is to strip control characters
+  const stripped = value.replace(multiline ? /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g : /[\u0000-\u001F\u007F]/g, " ");
+  return stripped.trim().slice(0, max);
+}
+
+export interface PreviewStatus {
+  host: string;
+  status: SiteStatus;
+  expiresAt: string;
+  /** Kinds the client already sent and we have not handled yet. */
+  openRequests: RequestKind[];
+}
+
+/** What the site's "next steps" block shows. The token only unlocks its own site (same rule as `readPublished`). */
+export async function getPreviewStatus(
+  deps: Deps,
+  input: { token: string; slug: string },
+): Promise<PreviewStatus | null> {
+  const site = await deps.store.getSiteByTokenHash(hashToken(input.token));
+  if (!site || site.slug !== input.slug || site.status === "deleted") return null;
+  const open = await deps.store.listRequests({ slug: site.slug, status: "open" });
+  return {
+    host: site.host,
+    status: effectiveStatus(site, nowOf(deps)),
+    expiresAt: site.expiresAt.toISOString(),
+    openRequests: [...new Set(open.map((r) => r.kind))],
+  };
+}
+
+export type CreateRequestOutcome =
+  | { ok: true; request: SiteRequest; site: SiteRecord; duplicate: false }
+  | { ok: true; duplicate: true }
+  | { ok: false; reason: "not_found" | "limited" };
+
+/**
+ * Stores a client request. One open request per kind: a second click does not create (or email) another;
+ * the client can reply to our email instead.
+ */
+export async function createRequest(
+  deps: Deps,
+  input: { token: string; slug: string; kind: RequestKind; message?: string; name?: string; phone?: string },
+): Promise<CreateRequestOutcome> {
+  const site = await deps.store.getSiteByTokenHash(hashToken(input.token));
+  if (!site || site.slug !== input.slug || site.status === "deleted") return { ok: false, reason: "not_found" };
+  const now = nowOf(deps);
+
+  const open = await deps.store.listRequests({ slug: site.slug, status: "open" });
+  if (open.some((r) => r.kind === input.kind)) return { ok: true, duplicate: true };
+
+  const recent = await deps.store.countRequestsSince(site.slug, new Date(now.getTime() - REQUEST_LIMIT.windowMs));
+  if (recent >= REQUEST_LIMIT.max) return { ok: false, reason: "limited" };
+
+  const request: SiteRequest = {
+    id: crypto.randomUUID(),
+    slug: site.slug,
+    kind: input.kind,
+    status: "open",
+    message: cleanText(input.message ?? "", REQUEST_MAX.message, true),
+    name: cleanText(input.name ?? "", REQUEST_MAX.name),
+    phone: cleanText(input.phone ?? "", REQUEST_MAX.phone),
+    contactEmail: site.contactEmail,
+    createdAt: now,
+    notified: false,
+  };
+  await deps.store.insertRequest(request);
+  return { ok: true, request, site, duplicate: false };
+}
+
+export async function markRequestNotified(deps: Deps, id: string): Promise<void> {
+  await deps.store.updateRequest(id, { notified: true });
+}
+
+/** Admin: mark a request as dealt with. Returns false when it does not exist. */
+export async function markRequestHandled(deps: Deps, id: string, by: string): Promise<boolean> {
+  return deps.store.updateRequest(id, { status: "handled", handledAt: nowOf(deps), handledBy: by });
 }
 
 // ---------- content ----------

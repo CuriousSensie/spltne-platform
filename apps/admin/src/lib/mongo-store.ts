@@ -1,5 +1,5 @@
 import { MongoClient, MongoServerError, type Collection, type Db } from "mongodb";
-import { DuplicateError, type AdminRecord, type ContentRecord, type SiteRecord, type Store } from "./types";
+import { DuplicateError, type AdminRecord, type ContentRecord, type SiteRecord, type SiteRequest, type Store } from "./types";
 
 type Doc<T extends { id: string }> = Omit<T, "id"> & { _id: string };
 type ContentDoc = Omit<ContentRecord, "slug"> & { _id: string };
@@ -30,6 +30,7 @@ export async function createMongoStore(uri: string, dbName: string): Promise<Mon
   const content: Collection<ContentDoc> = db.collection("content");
   const attempts: Collection<AttemptDoc> = db.collection("attempts");
   const admins: Collection<Doc<AdminRecord>> = db.collection("admins");
+  const requests: Collection<Doc<SiteRequest>> = db.collection("requests");
 
   await Promise.all([
     sites.createIndex({ slug: 1 }, { unique: true }),
@@ -41,6 +42,8 @@ export async function createMongoStore(uri: string, dbName: string): Promise<Mon
     // Failure records are only useful for the lockout window; Mongo reaps them.
     attempts.createIndex({ at: 1 }, { expireAfterSeconds: 24 * 60 * 60 }),
     admins.createIndex({ email: 1 }, { unique: true }),
+    requests.createIndex({ slug: 1, createdAt: -1 }),
+    requests.createIndex({ status: 1, createdAt: -1 }),
   ]);
 
   const one = async (filter: Partial<Doc<SiteRecord>>) => {
@@ -102,6 +105,24 @@ export async function createMongoStore(uri: string, dbName: string): Promise<Mon
     async insertAdmin(admin) {
       try { await admins.insertOne(toDoc(admin) as never); } catch (e) { mapDuplicate(e); }
     },
+    async insertRequest(request) { await requests.insertOne(toDoc(request) as never); },
+    async getRequest(id) {
+      const d = await requests.findOne({ _id: id });
+      return d ? fromDoc<SiteRequest>(d) : null;
+    },
+    async listRequests(filter = {}) {
+      const query: Record<string, unknown> = {};
+      if (filter.slug) query.slug = filter.slug;
+      if (filter.status) query.status = filter.status;
+      const docs = await requests.find(query as never).sort({ createdAt: -1 }).toArray();
+      return docs.map((d) => fromDoc<SiteRequest>(d));
+    },
+    async updateRequest(id, patch) {
+      const r = await requests.updateOne({ _id: id }, { $set: patch as never });
+      return r.matchedCount === 1;
+    },
+    async countRequestsSince(slug, since) { return requests.countDocuments({ slug, createdAt: { $gte: since } }); },
+    async deleteRequestsFor(slug) { await requests.deleteMany({ slug }); },
   };
 
   return { store, db, close: () => client.close() };

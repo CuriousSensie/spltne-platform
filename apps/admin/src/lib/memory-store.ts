@@ -1,4 +1,4 @@
-import { DuplicateError, type AdminRecord, type ContentRecord, type SiteRecord, type Store } from "./types";
+import { DuplicateError, type AdminRecord, type ContentRecord, type SiteRecord, type SiteRequest, type Store } from "./types";
 
 /** In-memory Store for tests and offline dev. Mirrors the Mongo unique indexes. */
 export function createMemoryStore(): Store {
@@ -6,6 +6,7 @@ export function createMemoryStore(): Store {
   const content = new Map<string, ContentRecord>();
   const admins = new Map<string, AdminRecord>();
   const failures = new Map<string, Date[]>();
+  const requests = new Map<string, SiteRequest>();
   const find = (pred: (s: SiteRecord) => boolean) => [...sites.values()].find(pred) ?? null;
 
   return {
@@ -46,6 +47,25 @@ export function createMemoryStore(): Store {
     async insertAdmin(admin) {
       if ([...admins.values()].some((a) => a.email === admin.email)) throw new DuplicateError("email");
       admins.set(admin.id, admin);
+    },
+    async insertRequest(request) { requests.set(request.id, { ...request }); },
+    async getRequest(id) { return requests.get(id) ?? null; },
+    async listRequests(filter = {}) {
+      return [...requests.values()]
+        .filter((r) => (!filter.slug || r.slug === filter.slug) && (!filter.status || r.status === filter.status))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    },
+    async updateRequest(id, patch) {
+      const r = requests.get(id);
+      if (!r) return false;
+      requests.set(id, { ...r, ...patch });
+      return true;
+    },
+    async countRequestsSince(slug, since) {
+      return [...requests.values()].filter((r) => r.slug === slug && r.createdAt >= since).length;
+    },
+    async deleteRequestsFor(slug) {
+      for (const [id, r] of requests) if (r.slug === slug) requests.delete(id);
     },
   };
 }

@@ -1,0 +1,53 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryStore } from "./memory-store";
+import { submitClientRequest } from "./requests";
+import { createSite, type Deps } from "./services";
+
+let deps: Deps;
+beforeEach(() => {
+  deps = { store: createMemoryStore(), rootDomain: "spletne.com", codePepper: "p".repeat(32) };
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+const mailEnv = () => {
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.stubEnv("MAIL_FROM", "Spletne <info@spletne.com>");
+  vi.stubEnv("NOTIFY_EMAIL", "us@spletne.com");
+};
+const acme = () => createSite(deps, { slug: "acme", businessName: "Acme d.o.o.", contactEmail: "Owner@Acme.si" });
+
+describe("submitClientRequest", () => {
+  it("saves, mails the inbox with the client as reply-to, and records that it was notified", async () => {
+    mailEnv();
+    const site = await acme();
+    const f = vi.fn(async () => Response.json({ id: "1" }));
+    const out = await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "delete", message: "Too blue" }, f as unknown as typeof fetch);
+    expect(out).toMatchObject({ ok: true, duplicate: false, emailed: true });
+    const body = JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string) as Record<string, unknown>;
+    expect(body).toMatchObject({ to: ["us@spletne.com"], reply_to: "owner@acme.si", subject: "Delete request: Acme d.o.o." });
+    expect(String(body.text)).toContain("Too blue");
+    expect((await deps.store.listRequests({ slug: "acme" }))[0]).toMatchObject({ notified: true });
+  });
+
+  it("keeps the request when the email fails, flagged as not notified", async () => {
+    mailEnv();
+    const site = await acme();
+    const bad = vi.fn(async () => Response.json({ message: "domain not verified" }, { status: 403 }));
+    const out = await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "reserve" }, bad as unknown as typeof fetch);
+    expect(out).toMatchObject({ ok: true, emailed: false });
+    expect((await deps.store.listRequests({ slug: "acme" }))[0]).toMatchObject({ kind: "reserve", notified: false });
+  });
+
+  it("works without mail config (dashboard only) and does not mail duplicates", async () => {
+    const site = await acme();
+    const f = vi.fn(async () => Response.json({ id: "1" }));
+    expect(await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "reserve" }, f as unknown as typeof fetch)).toMatchObject({ ok: true, emailed: false });
+    mailEnv();
+    expect(await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "reserve" }, f as unknown as typeof fetch)).toEqual({ ok: true, duplicate: true });
+    expect(f).not.toHaveBeenCalled();
+  });
+});

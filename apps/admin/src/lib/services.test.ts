@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryStore } from "./memory-store";
 import {
-  CODE_LOCKOUT, InvalidPasswordError, LOCKOUT, PREVIEW_DAYS, createSite, extendSite, markDeleted, publish,
+  CODE_LOCKOUT, DELETE_GRACE_DAYS, InvalidPasswordError, LOCKOUT, PREVIEW_DAYS, REQUEST_LIMIT, cleanText, createRequest,
+  createSite, extendSite, getPreviewStatus, markDeleted, markRequestHandled, publish,
   readClientPassword, readPublished, resolvePreviewCode, rotatePassword, saveDraft, setSchema, effectiveStatus,
   verifySitePassword, type Deps,
 } from "./services";
@@ -226,5 +227,81 @@ describe("client password vault (admin display copy)", () => {
     await deps.store.updateSite("acme", { passwordCipher: sealSecret("HACK12", deps.codePepper) });
     expect(await attempt(c, "HACK12")).toMatchObject({ ok: false, reason: "invalid" });
     expect(await attempt(c, c.password)).toMatchObject({ ok: true });
+  });
+});
+
+describe("client requests (delete / reserve)", () => {
+  it("reports days left and open requests, scoped to the site token", async () => {
+    const a = await make();
+    const b = await make("other");
+    expect(await getPreviewStatus(deps, { token: a.apiToken, slug: "acme" })).toEqual({
+      host: "acme.spletne.com",
+      status: "live",
+      expiresAt: new Date(clock.getTime() + PREVIEW_DAYS * DAY).toISOString(),
+      openRequests: [],
+    });
+    expect(await getPreviewStatus(deps, { token: a.apiToken, slug: "other" })).toBeNull();
+    expect(await getPreviewStatus(deps, { token: "nope", slug: "acme" })).toBeNull();
+    await createRequest(deps, { token: a.apiToken, slug: "acme", kind: "reserve" });
+    expect((await getPreviewStatus(deps, { token: a.apiToken, slug: "acme" }))?.openRequests).toEqual(["reserve"]);
+    expect((await getPreviewStatus(deps, { token: b.apiToken, slug: "other" }))?.openRequests).toEqual([]);
+  });
+
+  it("stores a cleaned request with the client email, and ignores a second open one of the same kind", async () => {
+    const a = await make();
+    const first = await createRequest(deps, { token: a.apiToken, slug: "acme", kind: "delete", message: "Not\u0000 for us\r\nthanks", name: " Ana ", phone: "+386 1" });
+    expect(first).toMatchObject({ ok: true, duplicate: false, request: { kind: "delete", status: "open", name: "Ana", contactEmail: "owner@acme.si", notified: false } });
+    if (!first.ok || first.duplicate) throw new Error("expected a new request");
+    expect(first.request.message).toBe("Not  for us\r\nthanks");
+    expect(await createRequest(deps, { token: a.apiToken, slug: "acme", kind: "delete", message: "again" })).toEqual({ ok: true, duplicate: true });
+    expect(await deps.store.listRequests({ slug: "acme" })).toHaveLength(1);
+    // another kind is independent
+    expect(await createRequest(deps, { token: a.apiToken, slug: "acme", kind: "reserve" })).toMatchObject({ ok: true, duplicate: false });
+  });
+
+  it("rejects a wrong token, a wrong slug and a deleted site as not found", async () => {
+    const a = await make();
+    expect(await createRequest(deps, { token: "x", slug: "acme", kind: "delete" })).toEqual({ ok: false, reason: "not_found" });
+    expect(await createRequest(deps, { token: a.apiToken, slug: "other", kind: "delete" })).toEqual({ ok: false, reason: "not_found" });
+    await markDeleted(deps, "acme");
+    expect(await createRequest(deps, { token: a.apiToken, slug: "acme", kind: "delete" })).toEqual({ ok: false, reason: "not_found" });
+  });
+
+  it("limits new requests per site per hour", async () => {
+    const a = await make();
+    // Handling a request frees the "one open per kind" rule, so the limiter is what stops the sixth.
+    for (let i = 0; i < REQUEST_LIMIT.max; i++) {
+      const r = await createRequest(deps, { token: a.apiToken, slug: "acme", kind: "reserve" });
+      if (!r.ok || r.duplicate) throw new Error("expected a new request");
+      await markRequestHandled(deps, r.request.id, "p@x");
+    }
+    expect(await createRequest(deps, { token: a.apiToken, slug: "acme", kind: "reserve" })).toEqual({ ok: false, reason: "limited" });
+    advance(REQUEST_LIMIT.windowMs + 1000);
+    expect(await createRequest(deps, { token: a.apiToken, slug: "acme", kind: "reserve" })).toMatchObject({ ok: true });
+  });
+
+  it("marks handled with who and when; unknown id is false", async () => {
+    const a = await make();
+    const r = await createRequest(deps, { token: a.apiToken, slug: "acme", kind: "delete" });
+    if (!r.ok || r.duplicate) throw new Error("expected a new request");
+    expect(await markRequestHandled(deps, r.request.id, "p@x")).toBe(true);
+    expect(await deps.store.getRequest(r.request.id)).toMatchObject({ status: "handled", handledBy: "p@x", handledAt: clock });
+    expect(await markRequestHandled(deps, "nope", "p@x")).toBe(false);
+    expect((await getPreviewStatus(deps, { token: a.apiToken, slug: "acme" }))?.openRequests).toEqual([]);
+  });
+
+  it("teardown leaves no personal data behind: requests dropped, name and email blanked", async () => {
+    const a = await make();
+    await createRequest(deps, { token: a.apiToken, slug: "acme", kind: "delete", message: "private reason", name: "Ana" });
+    await markDeleted(deps, "acme");
+    expect(await deps.store.listRequests({ slug: "acme" })).toEqual([]);
+    expect(await deps.store.getSiteBySlug("acme")).toMatchObject({ status: "deleted", contactEmail: "", businessName: "(deleted)" });
+  });
+
+  it("cleanText strips control characters, keeps newlines only for multiline, and caps length", () => {
+    expect(cleanText("a\u0007b\nc", 50)).toBe("a b c");
+    expect(cleanText("a\u0007b\nc", 50, true)).toBe("a b\nc");
+    expect(cleanText("  " + "x".repeat(20) + "  ", 5)).toBe("xxxxx");
+    expect(DELETE_GRACE_DAYS).toBe(3);
   });
 });

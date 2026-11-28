@@ -5,10 +5,12 @@ import { AccessPanel } from "@/components/access-panel";
 import { ConfirmButton } from "@/components/confirm-button";
 import { CopyButton } from "@/components/copy-button";
 import { IconExternal } from "@/components/icons";
+import { SiteRequests } from "@/components/site-requests";
 import { SiteTabs } from "@/components/site-tabs";
 import { SubmitButton } from "@/components/submit-button";
 import { Topbar } from "@/components/topbar";
 import { requireAdmin } from "@/lib/admin-session";
+import { deleteByDate } from "@/lib/requests";
 import { getDeps } from "@/lib/runtime";
 import { PREVIEW_DAYS, effectiveStatus } from "@/lib/services";
 
@@ -24,6 +26,8 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
   const site = await deps.store.getSiteBySlug(slug);
   if (!site || site.status === "deleted") notFound();
   const content = await deps.store.getContent(slug);
+  const requests = await deps.store.listRequests({ slug });
+  const openRequests = requests.filter((r) => r.status === "open");
   const status = effectiveStatus(site);
   const daysLeft = Math.ceil((site.expiresAt.getTime() - Date.now()) / DAY_MS);
   const closing = status === "live" && daysLeft <= 3;
@@ -49,6 +53,15 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
 
         <div className="grid-2">
           <div className="stack-lg">
+            {requests.length > 0 && (
+              <section className="card" aria-labelledby="requests-h" data-attention={openRequests.length > 0}>
+                <header className="card-head">
+                  <h2 id="requests-h">Client requests{openRequests.length > 0 && <> <span className="chip req" data-k="delete">{openRequests.length} open</span></>}</h2>
+                  <p className="mut">What the client sent from the &ldquo;next steps&rdquo; block at the bottom of their preview.</p>
+                </header>
+                <SiteRequests slug={slug} requests={requests} deleteBy={(r) => deleteByDate(r.createdAt)} />
+              </section>
+            )}
             <section className="card" aria-labelledby="access-h">
               <header className="card-head">
                 <h2 id="access-h">Client access</h2>

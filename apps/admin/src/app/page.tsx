@@ -1,17 +1,21 @@
 import { requireAdmin } from "@/lib/admin-session";
 import { getDeps } from "@/lib/runtime";
 import { effectiveStatus } from "@/lib/services";
+import { RequestList, type RequestRow } from "@/components/request-list";
 import { SiteList, type SiteRow } from "@/components/site-list";
 import { Topbar } from "@/components/topbar";
 
 export const dynamic = "force-dynamic";
 
 const fmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium" });
+const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default async function Home() {
   const admin = await requireAdmin();
-  const sites = (await (await getDeps()).store.listSites()).filter((s) => s.status !== "deleted");
+  const deps = await getDeps();
+  const sites = (await deps.store.listSites()).filter((s) => s.status !== "deleted");
+  const open = await deps.store.listRequests({ status: "open" });
   const now = new Date();
   const rows: SiteRow[] = sites.map((s) => ({
     slug: s.slug,
@@ -21,10 +25,19 @@ export default async function Home() {
     status: effectiveStatus(s, now),
     expires: fmt.format(s.expiresAt),
     daysLeft: Math.ceil((s.expiresAt.getTime() - now.getTime()) / DAY_MS),
+    requests: [...new Set(open.filter((r) => r.slug === s.slug).map((r) => r.kind))],
   }));
+  const names = new Map(sites.map((s) => [s.slug, s.businessName]));
+  const requestRows: RequestRow[] = open
+    .filter((r) => names.has(r.slug))
+    .map((r) => ({
+      id: r.id, slug: r.slug, businessName: names.get(r.slug) ?? r.slug, kind: r.kind, message: r.message,
+      when: dateTime.format(r.createdAt), notified: r.notified,
+    }));
   const count = (s: SiteRow["status"]) => rows.filter((r) => r.status === s).length;
   const closing = rows.filter((r) => r.status === "live" && r.daysLeft <= 3).length;
   const stats = [
+    { label: "Open requests", value: requestRows.length, tone: requestRows.length ? "warn" : "mut" },
     { label: "Live", value: count("live"), tone: "ok" },
     { label: "Draft", value: count("draft"), tone: "acc" },
     { label: "Closing in 3 days", value: closing, tone: closing ? "warn" : "mut" },
@@ -48,6 +61,15 @@ export default async function Home() {
             </div>
           ))}
         </dl>
+        {requestRows.length > 0 && (
+          <section className="card" aria-labelledby="req-h" style={{ marginBottom: "1.5rem" }}>
+            <header className="card-head">
+              <h2 id="req-h">Needs attention</h2>
+              <p className="mut">Clients who pressed Delete or Reserve on their preview. Open the site to handle the request.</p>
+            </header>
+            <RequestList rows={requestRows} />
+          </section>
+        )}
         <SiteList rows={rows} />
       </main>
     </>

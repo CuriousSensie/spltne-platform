@@ -4,7 +4,7 @@ export function emailConfigured(): boolean {
 }
 
 export async function sendMail(
-  input: { to: string; subject: string; text: string },
+  input: { to: string; subject: string; text: string; replyTo?: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
   const key = process.env.RESEND_API_KEY;
@@ -13,7 +13,13 @@ export async function sendMail(
   const res = await fetchImpl("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [input.to], subject: input.subject, text: input.text }),
+    body: JSON.stringify({
+      from,
+      to: [input.to],
+      subject: input.subject,
+      text: input.text,
+      ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+    }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
@@ -39,5 +45,42 @@ export function accessEmail(input: { businessName: string; host: string; passwor
       ``,
       `Spletne.com`,
     ].join("\n"),
+  };
+}
+
+/** Where client requests (delete / reserve) are mailed to. Unset means "dashboard only". */
+export const notifyInbox = (): string | null => process.env.NOTIFY_EMAIL?.trim() || null;
+
+export function requestEmail(input: {
+  kind: "delete" | "reserve";
+  businessName: string;
+  host: string;
+  adminUrl: string;
+  contactEmail: string;
+  name: string;
+  phone: string;
+  message: string;
+  deleteByIso?: string;
+}) {
+  const isDelete = input.kind === "delete";
+  const lines = [
+    isDelete ? "The client asks us to DELETE their preview." : "The client wants to RESERVE their preview (20 EUR).",
+    "",
+    `Business: ${input.businessName}`,
+    `Preview:  https://${input.host}`,
+    `Email:    ${input.contactEmail || "-"}`,
+    `Name:     ${input.name || "-"}`,
+    `Phone:    ${input.phone || "-"}`,
+    "",
+    isDelete ? "Reason:" : "Wishes / notes:",
+    input.message || "-",
+    "",
+  ];
+  if (isDelete && input.deleteByIso) lines.push(`Keep it until ${input.deleteByIso.slice(0, 10)}, then delete everything by hand (checklist in the admin).`);
+  else lines.push("Reply to this email to answer the client, and send them the Stripe payment link.");
+  lines.push(`Admin: ${input.adminUrl}`);
+  return {
+    subject: `${isDelete ? "Delete request" : "Reservation"}: ${input.businessName}`,
+    text: lines.join("\n"),
   };
 }

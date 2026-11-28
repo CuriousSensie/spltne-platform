@@ -13,6 +13,8 @@ export interface SiteRow {
   status: "draft" | "live" | "expired" | "deleted";
   expires: string;
   daysLeft: number;
+  /** Open client requests, e.g. ["delete"]. */
+  requests: ("delete" | "reserve")[];
 }
 
 const FILTERS = ["all", "live", "draft", "expired"] as const;
@@ -85,7 +87,10 @@ export function SiteList({ rows }: { rows: SiteRow[] }) {
             <tr key={r.slug}>
               <td className="name"><Link href={`/sites/${r.slug}`}>{r.businessName}</Link><small>{r.host}</small></td>
               <td className="hide-sm">{r.email}</td>
-              <td><span className="chip" data-s={r.status}>{r.status}</span></td>
+              <td>
+                <span className="chip" data-s={r.status}>{r.status}</span>
+                {r.requests.map((k) => <span key={k} className="chip req" data-k={k}>{k === "delete" ? "Delete requested" : "Reserve requested"}</span>)}
+              </td>
               <td>
                 {expiryText(r)}
                 <small>{r.expires}</small>

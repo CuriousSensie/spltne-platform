@@ -9,7 +9,7 @@ import { validateAgainstSchema } from "@/lib/content-validate";
 import { notifySite } from "@/lib/revalidate";
 import { getDeps, requireEnv } from "@/lib/runtime";
 import {
-  InvalidPasswordError, LOCKOUT, disableSite, extendSite, publish, readClientPassword, rotatePassword, saveDraft,
+  InvalidPasswordError, LOCKOUT, disableSite, extendSite, markRequestHandled, publish, readClientPassword, rotatePassword, saveDraft,
 } from "@/lib/services";
 
 export type FormState = { ok: boolean; message?: string; email?: string };
@@ -89,6 +89,17 @@ export async function generateAccess(slug: string, _prev: AccessState, formData:
     if (error instanceof InvalidPasswordError) return { ok: false, message: error.message };
     throw error;
   }
+}
+
+/** Admin: a client request (delete / reserve) has been dealt with. */
+export async function markRequestDone(slug: string, requestId: string): Promise<void> {
+  const admin = await requireAdmin();
+  const request = await (await getDeps()).store.getRequest(requestId);
+  // The slug in the URL must match, so a stale or forged id cannot touch another site's request.
+  if (!request || request.slug !== slug) throw new Error("Request not found");
+  await markRequestHandled(await getDeps(), requestId, admin);
+  revalidatePath(`/sites/${slug}`);
+  revalidatePath("/");
 }
 
 export type RevealState = { ok: boolean; password?: string; message?: string };

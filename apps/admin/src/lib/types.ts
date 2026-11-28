@@ -21,6 +21,28 @@ export interface SiteRecord {
   vercelProjectId?: string;
 }
 
+export type RequestKind = "delete" | "reserve";
+export type RequestStatus = "open" | "handled";
+
+/** A message from a client's preview: "delete my site" or "reserve it". Shown in the admin and emailed to us. */
+export interface SiteRequest {
+  id: string;
+  slug: string;
+  kind: RequestKind;
+  status: RequestStatus;
+  /** Delete: the optional reason. Reserve: wishes and notes. */
+  message: string;
+  name: string;
+  phone: string;
+  /** Copied from the site record when the request was made. */
+  contactEmail: string;
+  createdAt: Date;
+  /** False when the notification email could not be sent; the request is still in the admin. */
+  notified: boolean;
+  handledAt?: Date;
+  handledBy?: string;
+}
+
 export interface ContentRecord {
   slug: string;
   schemaJson: Record<string, unknown>;
@@ -65,4 +87,14 @@ export interface Store {
 
   getAdminByEmail(email: string): Promise<AdminRecord | null>;
   insertAdmin(admin: AdminRecord): Promise<void>;
+
+  insertRequest(request: SiteRequest): Promise<void>;
+  getRequest(id: string): Promise<SiteRequest | null>;
+  /** Newest first. */
+  listRequests(filter?: { slug?: string; status?: RequestStatus }): Promise<SiteRequest[]>;
+  /** Returns false when the id is unknown. */
+  updateRequest(id: string, patch: Partial<Omit<SiteRequest, "id" | "slug">>): Promise<boolean>;
+  countRequestsSince(slug: string, since: Date): Promise<number>;
+  /** Removes every request of a site (used when the site is deleted for good). */
+  deleteRequestsFor(slug: string): Promise<void>;
 }
