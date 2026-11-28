@@ -71,8 +71,7 @@ export function DeleteAction({ submit, alreadySent }: { submit: SubmitAction; al
   if (sent) return <p className="spl-sent" role="status">{copy.delete.sent}</p>;
   return (
     <>
-      <p className="spl-text">{copy.delete.hint}</p>
-      <button type="button" className="spl-btn spl-btn--delete" onClick={dialog.open}>{copy.delete.button}<Arrow /></button>
+      <button type="button" className="spl-btn spl-btn--delete" onClick={dialog.open}>{copy.delete.button}</button>
       <dialog ref={dialog.ref} className="spl-dialog" aria-labelledby={`${id}-t`} onClick={dialog.onBackdrop} onClose={clearError}>
         <form
           className="spl-form"

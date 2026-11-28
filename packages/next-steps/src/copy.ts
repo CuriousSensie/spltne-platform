@@ -26,12 +26,14 @@ export function daysPhrase(days: number): string {
 
 export const copy = {
   label: "Zasebni predogled spletne strani",
+  title: { before: "Vaša stran je pripravljena. ", em: "Kaj naprej?" },
+  lead: "Če vam je všeč, jo skupaj dokončamo in predamo. Če ne, jo izbrišemo skupaj z vsemi vašimi podatki.",
+  stepsLabel: "Če vam je všeč",
   sectionAria: "Naslednji koraki za vaš predogled",
   badgeAria: "Preostali čas predogleda",
 
   delete: {
-    title: { before: "Stran ni po vašem ", em: "okusu?" },
-    access: "Dostop je časovno omejen",
+    access: "Ni po vašem okusu?",
     body: (days: number | null) =>
       `${days === null ? "Vaše geslo je časovno omejeno." : `Vaše geslo velja ${daysPhrase(days)}.`} Po izteku bo spletna stran samodejno in trajno izbrisana. Vse fotografije, logotipi, besedila in drugi podatki bodo nepovratno odstranjeni. Vaših podatkov ne hranimo.`,
     hint: "Ne želite nadaljevati? Stran lahko izbrišete tudi takoj.",
@@ -50,8 +52,6 @@ export const copy = {
   },
 
   reserve: {
-    title: { before: "Stran vam je ", em: "všeč?" },
-    intro: "Takole gremo naprej:",
     steps: [
       { title: `Rezervirajte predogled (${RESERVATION_EUR} €)`, text: "Znesek se všteje v končno ceno. Če se ne odločite za nadaljevanje, vam ga vrnemo." },
       { title: "Skupaj jo dokončamo", text: "Sporočite spremembe, dodatne želje, fotografije in logotip. Mi jih vnesemo, skupaj izpilimo videz." },
@@ -87,5 +87,6 @@ export const copy = {
     },
     already: "Zahtevo smo že prejeli. Pišite nam, če želite kaj dodati.",
     contact: "Vprašanja? Pišite nam na",
+    more: { text: "Več informacij o postopku, cenah in pogostih vprašanjih najdete na ", link: "spletne.com" },
   },
 } as const;

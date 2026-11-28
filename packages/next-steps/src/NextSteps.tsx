@@ -1,8 +1,9 @@
-import { copy, STUDIO_EMAIL, STUDIO_SITE } from "./copy";
+import { copy, daysBadge, STUDIO_EMAIL, STUDIO_SITE } from "./copy";
 import { changesFormUrl, daysLeft, fetchPreviewStatus, type NextStepsOptions } from "./client";
 import { DeleteAction, ReserveAction, type SubmitAction } from "./Dialogs";
-import { daysBadge } from "./copy";
 import { FONT_VARIABLES } from "./fonts";
+import { Shader } from "./Shader";
+import { OCEAN, STREAKS } from "./shader-source";
 import { STYLES } from "./styles";
 
 export interface NextStepsProps {
@@ -11,15 +12,6 @@ export interface NextStepsProps {
   submit: SubmitAction;
   /** Our marketing site, where the changes form lives. */
   studioSite?: string;
-}
-
-function Title({ t }: { t: { before: string; em: string } }) {
-  return (
-    <>
-      {t.before}
-      <em>{t.em}</em>
-    </>
-  );
 }
 
 function Lock() {
@@ -32,8 +24,9 @@ function Lock() {
 }
 
 /**
- * The same block on every preview, under the footer: how the preview works, and the two next steps
- * (delete it, or reserve it and finish it with us). Not part of the client's design.
+ * The same closing section on every preview, under the footer, built like the call to action of our own homepage:
+ * a big heading on the left; on the right what happens next, one main action (reserve) and a quiet way out (delete).
+ * Not part of the client's design.
  */
 export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: NextStepsProps) {
   const status = await fetchPreviewStatus(options);
@@ -42,43 +35,59 @@ export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: N
   const formUrl = changesFormUrl(studioSite, status?.host ?? null);
 
   return (
-    <section id="naslednji-koraki" className={`spl-next ${FONT_VARIABLES}`} aria-label={copy.sectionAria}>
+    <section id="naslednji-koraki" className={`spl-next ${FONT_VARIABLES}`} aria-labelledby="spl-next-h">
       <style>{STYLES}</style>
+      {/* The marketing site's streaks shader, as on the homepage call to action; the CSS beneath is its fallback. */}
+      <Shader frag={STREAKS} palette={OCEAN} speed={0.7} scale={0.6} />
       <div className="spl-wrap">
-        <div className="spl-head">
-          <p className="spl-label"><Lock />{copy.label}</p>
-          {days !== null && (
-            <p className="spl-badge" data-warn={days <= 3} aria-label={`${copy.badgeAria}: ${daysBadge(days)}`}>{daysBadge(days)}</p>
-          )}
+        <div className="spl-main">
+          <div className="spl-left">
+            <p className="spl-label"><Lock />{copy.label}</p>
+            <h2 className="spl-h2" id="spl-next-h">
+              {copy.title.before}
+              <em>{copy.title.em}</em>
+            </h2>
+            {days !== null && (
+              <p className="spl-badge" data-warn={days <= 3}>
+                <span className="spl-dot" aria-hidden="true" />
+                <span className="spl-sr">{copy.badgeAria}: </span>{daysBadge(days)}
+              </p>
+            )}
+          </div>
+
+          <div className="spl-right">
+            <p className="spl-lead">{copy.lead}</p>
+            <div>
+              <p className="spl-label spl-label--quiet">{copy.stepsLabel}</p>
+              <ol className="spl-steps">
+                {copy.reserve.steps.map((s) => (
+                  <li key={s.title}>
+                    <div>
+                      <strong>{s.title}</strong>
+                      <span>{s.text}</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div className="spl-primary">
+              <ReserveAction submit={submit} alreadySent={open.has("reserve")} formUrl={formUrl} />
+              <p className="spl-more">
+                {copy.common.more.text}
+                <a href={studioSite} target="_blank" rel="noreferrer">{copy.common.more.link}<span aria-hidden="true"> ↗</span></a>
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="spl-grid">
-          <article className="spl-card" aria-labelledby="spl-delete-h">
-            <p className="spl-eyebrow">{copy.delete.access}</p>
-            <h2 className="spl-title" id="spl-delete-h"><Title t={copy.delete.title} /></h2>
-            <p className="spl-text">{copy.delete.body(days)}</p>
-            <div className="spl-actions">
-              <DeleteAction submit={submit} alreadySent={open.has("delete")} />
-            </div>
-          </article>
-
-          <article className="spl-card spl-card--go" aria-labelledby="spl-reserve-h">
-            <p className="spl-eyebrow">{copy.reserve.intro}</p>
-            <h2 className="spl-title" id="spl-reserve-h"><Title t={copy.reserve.title} /></h2>
-            <ol className="spl-steps">
-              {copy.reserve.steps.map((s) => (
-                <li key={s.title}>
-                  <div>
-                    <strong>{s.title}</strong>
-                    <span>{s.text}</span>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="spl-actions">
-              <ReserveAction submit={submit} alreadySent={open.has("reserve")} formUrl={formUrl} />
-            </div>
-          </article>
+        <div className="spl-exit">
+          <div className="spl-exit-copy">
+            <p className="spl-exit-title">{copy.delete.access}</p>
+            <p className="spl-exit-text">{copy.delete.body(days)} {copy.delete.hint}</p>
+          </div>
+          <div className="spl-exit-action">
+            <DeleteAction submit={submit} alreadySent={open.has("delete")} />
+          </div>
         </div>
 
         <p className="spl-foot">{copy.common.contact} <a href={`mailto:${STUDIO_EMAIL}`}>{STUDIO_EMAIL}</a>.</p>
