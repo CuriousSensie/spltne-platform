@@ -1,17 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import logo from "@/assets/logo.png";
-import { ROUTES, SERVICES, serviceHref } from "@/lib/site";
+import { ROUTES, SERVICES } from "@/lib/site";
 import type { Content } from "@/lib/types";
 
+/** Brand, the services as plain text (their pages were removed), contact. No legal links: the client's own terms are not ours to write. */
 export function Footer({ t }: { t: Content }) {
-  const nav = [
-    { href: ROUTES.about, label: t.nav.about },
-    { href: ROUTES.services, label: t.nav.services },
-    { href: ROUTES.process, label: t.nav.process },
-    { href: ROUTES.blog, label: t.nav.blog },
-    { href: ROUTES.contact, label: t.nav.contact },
-  ];
   return (
     <footer className="footer">
       <div className="container">
@@ -23,22 +17,10 @@ export function Footer({ t }: { t: Content }) {
             <p className="footer__blurb">{t.footer.blurb}</p>
           </div>
           <div>
-            <h2>{t.footer.navHeading}</h2>
-            <ul>
-              {nav.map((n) => (
-                <li key={n.href}>
-                  <Link href={n.href}>{n.label}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
             <h2>{t.footer.servicesHeading}</h2>
             <ul>
               {SERVICES.map((s, i) => (
-                <li key={s.slug}>
-                  <Link href={serviceHref(s.slug)}>{t.services.items[i]?.name}</Link>
-                </li>
+                <li key={s.slug}>{t.services.items[i]?.name}</li>
               ))}
             </ul>
           </div>
@@ -61,10 +43,7 @@ export function Footer({ t }: { t: Content }) {
           <span>{t.footer.copyright}</span>
           <ul>
             <li>
-              <Link href={ROUTES.terms}>{t.footer.terms}</Link>
-            </li>
-            <li>
-              <Link href={ROUTES.privacy}>{t.footer.privacy}</Link>
+              <Link href={ROUTES.blog}>{t.nav.blog}</Link>
             </li>
             <li>
               <a href="#top">{t.nav.backToTop}</a>

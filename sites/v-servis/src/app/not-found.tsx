@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Title } from "@/components/Title";
 import { getContent } from "@/lib/content";
-import { quoteHref, ROUTES } from "@/lib/site";
+import { ROUTES } from "@/lib/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getContent();
@@ -26,15 +26,9 @@ export default async function NotFound() {
         <Link className="btn" href={ROUTES.home}>
           {n.home}
         </Link>
-        <Link className="btn btn--ghost" href={ROUTES.services}>
-          {n.services}
-        </Link>
         <a className="btn btn--ghost" href={`tel:${t.contact.phoneTel}`}>
           {t.contact.callButton}
         </a>
-        <Link className="btn btn--ghost" href={quoteHref()}>
-          {t.nav.quote}
-        </Link>
       </div>
     </div>
   );

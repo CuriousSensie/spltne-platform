@@ -1,20 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { Photo } from "./Photo";
-import { SERVICES, serviceHref } from "@/lib/site";
+import { SERVICES } from "@/lib/site";
 import type { Content } from "@/lib/types";
 
 interface Props {
   items: Content["services"]["items"];
   /** indices into SERVICES to show, in order */
   show: readonly number[];
-  openLabel: string;
 }
 
-/** Editorial index: number, name, one-liner, arrow; a photo follows the hovered or focused row. */
-export function ServiceIndex({ items, show, openLabel }: Props) {
+/** Editorial index: number, name, one-liner; a photo follows the hovered row. Plain rows: the service pages were removed. */
+export function ServiceIndex({ items, show }: Props) {
   const [active, setActive] = useState<number>(show[0] ?? 0);
   const activeItem = items[active];
 
@@ -27,22 +25,13 @@ export function ServiceIndex({ items, show, openLabel }: Props) {
           if (!meta || !item) return null;
           return (
             <li key={meta.slug} data-reveal style={{ "--d": `${Math.min(n, 5) * 60}ms` } as React.CSSProperties}>
-              <Link
-                href={serviceHref(meta.slug)}
-                className="srow"
-                onMouseEnter={() => setActive(idx)}
-                onFocus={() => setActive(idx)}
-                aria-label={`${item.name}. ${openLabel}`}
-              >
+              <div className="srow" onMouseEnter={() => setActive(idx)}>
                 <span className="srow__num" aria-hidden="true">
                   {String(n + 1).padStart(2, "0")}
                 </span>
                 <span className="srow__name">{item.name}</span>
-                <span className="srow__arrow" aria-hidden="true">
-                  →
-                </span>
                 <span className="srow__short">{item.short}</span>
-              </Link>
+              </div>
             </li>
           );
         })}
@@ -51,17 +40,8 @@ export function ServiceIndex({ items, show, openLabel }: Props) {
         <div className="stack">
           {show.map((idx) => {
             const meta = SERVICES[idx];
-            const item = items[idx];
-            if (!meta || !item) return null;
-            return (
-              <Photo
-                key={meta.slug}
-                k={meta.photo}
-                alt=""
-                sizes="40vw"
-                className={active === idx ? "is-on" : undefined}
-              />
-            );
+            if (!meta) return null;
+            return <Photo key={meta.slug} k={meta.photo} alt="" sizes="40vw" className={active === idx ? "is-on" : undefined} />;
           })}
         </div>
         <p className="sindex__cap">{activeItem?.short}</p>

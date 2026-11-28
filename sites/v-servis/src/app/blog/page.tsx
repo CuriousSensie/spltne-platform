@@ -50,7 +50,7 @@ export default async function BlogPage() {
           })}
         </div>
       </section>
-      <CtaBand t={t.cta} contact={t.contact} forms={t.form} />
+      <CtaBand t={t.cta} contact={t.contact} />
     </>
   );
 }

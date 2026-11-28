@@ -5,7 +5,7 @@ import { PageHead } from "@/components/PageHead";
 import { Photo } from "@/components/Photo";
 import { getContent } from "@/lib/content";
 import { readingMinutes } from "@/lib/reading";
-import { ARTICLES, articleHref, quoteHref, ROUTES } from "@/lib/site";
+import { ARTICLES, articleHref, ROUTES } from "@/lib/site";
 
 type Params = Promise<{ slug: string }>;
 
@@ -120,13 +120,11 @@ export default async function ArticlePage({ params }: { params: Params }) {
             </p>
           </div>
           <div className="cta__actions" data-reveal>
-            <div className="cta__row">
-              <Link className="btn" href={quoteHref()}>
-                {b.cta}
-              </Link>
-            </div>
             <a className="cta__phone" href={`tel:${t.contact.phoneTel}`}>
               {t.contact.phoneDisplay}
+            </a>
+            <a className="cta__mail" href={`mailto:${t.contact.email}`}>
+              {t.contact.email}
             </a>
           </div>
         </div>

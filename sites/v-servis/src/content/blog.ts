@@ -22,7 +22,6 @@ export const blogShape = {
     back: text("Back to blog", { max: 40 }),
     ctaTitle: text("Article CTA heading"),
     ctaBody: text("Article CTA body", { multiline: true }),
-    cta: text("Article CTA button", { max: 60 }),
     articles: list(
       "Articles",
       section("Article", {
@@ -57,8 +56,7 @@ export const blogDefaults: Defaults = {
     related: "Več iz bloga",
     back: "Vsi članki",
     ctaTitle: "Raje prepustite delo nam?",
-    ctaBody: "Opišite prostor in želje. Brezplačno ponudbo pripravimo v 24 urah.",
-    cta: "Brezplačna ponudba",
+    ctaBody: "Pokličite nas ali nam pišite. Brezplačno ponudbo pripravimo v 24 urah.",
     articles: [
       {
         title: "Kako se pripraviti na čiščenje po prenovi",

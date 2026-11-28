@@ -1,13 +1,11 @@
-import Link from "next/link";
 import { CtaBand } from "@/components/CtaBand";
 import { Faq } from "@/components/Faq";
 import { GlassWipe } from "@/components/GlassWipe";
 import { Photo } from "@/components/Photo";
-import { Process } from "@/components/Process";
 import { ServiceIndex } from "@/components/ServiceIndex";
 import { Title } from "@/components/Title";
 import { getContent } from "@/lib/content";
-import { quoteHref, ROUTES, SERVICES } from "@/lib/site";
+import { SERVICES } from "@/lib/site";
 
 export default async function HomePage() {
   const t = await getContent();
@@ -24,9 +22,9 @@ export default async function HomePage() {
             </h1>
             <p className="lead">{t.hero.sub}</p>
             <div className="hero__actions">
-              <Link className="btn" href={quoteHref()}>
+              <a className="btn" href="#kontakt">
                 {t.hero.cta} <span className="arrow" aria-hidden="true">→</span>
-              </Link>
+              </a>
               <a className="btn btn--ghost" href={`tel:${t.contact.phoneTel}`}>
                 {t.contact.callButton}
               </a>
@@ -66,10 +64,10 @@ export default async function HomePage() {
           <div className="aud">
             {(
               [
-                { a: t.audiences.home, kje: "dom" as const, photo: "homeLight" as const, za: "dom" },
-                { a: t.audiences.business, kje: "podjetja" as const, photo: "officeHall" as const, za: "podjetja" },
+                { a: t.audiences.home, kje: "dom" as const, photo: "homeLight" as const },
+                { a: t.audiences.business, kje: "podjetja" as const, photo: "officeHall" as const },
               ] as const
-            ).map(({ a, kje, photo, za }, i) => (
+            ).map(({ a, kje, photo }, i) => (
               <article className="aud__card" key={kje} data-reveal style={{ "--d": `${i * 140}ms` } as React.CSSProperties}>
                 <Photo k={photo} alt={a.photoAlt} sizes="(min-width: 900px) 50vw, 100vw" />
                 <span className="aud__label">{a.label}</span>
@@ -84,9 +82,6 @@ export default async function HomePage() {
                     <li key={e}>{e}</li>
                   ))}
                 </ul>
-                <Link className="aud__link" href={`${ROUTES.services}?za=${za}`} data-kje={kje}>
-                  {a.link} <span className="arrow" aria-hidden="true">→</span>
-                </Link>
               </article>
             ))}
           </div>
@@ -101,25 +96,22 @@ export default async function HomePage() {
               <Title t={t.services.homeIndexTitle} />
             </h2>
           </div>
-          <ServiceIndex items={t.services.items} show={all} openLabel={t.services.open} />
+          <ServiceIndex items={t.services.items} show={all} />
         </div>
       </section>
 
-      <Process t={t.process} />
-
-      <section className="section" aria-label={t.values.eyebrow}>
-        <div className="container">
-          <div className="values">
-            <div className="values__intro" data-reveal>
-              <span className="eyebrow">{t.values.eyebrow}</span>
-            </div>
-            {t.values.items.map((v, i) => (
-              <div className="value" key={v.name} data-reveal style={{ "--d": `${(i + 1) * 120}ms` } as React.CSSProperties}>
-                <h3>{v.name}</h3>
-                <p>{v.body}</p>
-              </div>
-            ))}
+      <section className="section surface" aria-labelledby="why-h">
+        <div className="container split">
+          <div className="split__label" data-reveal>
+            <h2 id="why-h" className="eyebrow">
+              {t.why.eyebrow}
+            </h2>
           </div>
+          <ul className="why" data-reveal>
+            {t.why.items.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -137,7 +129,7 @@ export default async function HomePage() {
       </section>
 
       <Faq t={t.faq} />
-      <CtaBand t={t.cta} contact={t.contact} forms={t.form} />
+      <CtaBand t={t.cta} contact={t.contact} />
     </>
   );
 }
