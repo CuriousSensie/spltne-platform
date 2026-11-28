@@ -4,7 +4,7 @@ Password-protected, bot-hostile preview sites for Spletne.com, with text the par
 
 ```
 spletne.com (../site)      app.spletne.com (apps/admin)          <slug>.spletne.com (sites/*)
- code form  ───────────▶   code → host, password check,   ◀────   one Vercel project per site,
+ code form  ───────────▶   code → host + login ticket,    ◀────   one Vercel project per site,
                            content API, partner UI                gate + content from the admin
 ```
 
@@ -32,6 +32,14 @@ Rules for generated sites (put these in the generation prompt): no string litera
 
 ## Checks
 `pnpm test` (unit), `pnpm typecheck`, `pnpm e2e`. Real-Mongo contract tests run when `MONGO_TEST_URI` is set.
+
+## One code for spletne.com and the gate
+A preview has a single client code: its 6-character password. Typing it in the box on spletne.com finds the preview (`codeHash` is a keyed hash of the password, set whenever the password is set) and the control plane hands back a one-minute, single-use **login ticket**; the browser goes to `https://<slug>.spletne.com/gate?t=<ticket>`, the gate redeems it (`POST /api/sites/redeem`) and the client is inside without typing anything. Opening the preview link directly (email) still shows the password form.
+- Custom passwords must be exactly 6 letters/digits and unique across previews (the admin says so if not).
+- Brute force: a correct guess on spletne.com is access, so lookups are limited per IP (10 misses / 15 min) **and** globally (300 misses / hour, then everyone waits). Add Turnstile to the box if this ever matters.
+- The ticket page answers 200 plus a self-refresh instead of a redirect, because the session cookie is `SameSite=Strict`.
+- Sites deployed before this change ignore the ticket and show the password form; redeploy them to get auto-login.
+- **Existing previews** keep their old random code until you run `spletne sync-codes` (dry run) and `spletne sync-codes --apply` after deploying the admin; previews without a stored password copy need "Set password" once.
 
 ## Client requests
 A client's Delete / Reserve click is stored in the admin (home page "Needs attention", and on the site's page) and mailed to `NOTIFY_EMAIL` via Resend. Delete does not lock the site: keep it 2-3 days, then `spletne teardown <slug> --yes` (also blanks the client's name and email and drops their requests; remove the client's assets from git history and the request emails from the inbox by hand). Reserve: reply with the Stripe payment link.
