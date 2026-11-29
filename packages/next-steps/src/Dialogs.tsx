@@ -3,15 +3,6 @@
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { copy } from "./copy";
 
-function Arrow() {
-  return (
-    <span className="spl-arrow" aria-hidden="true">
-      <svg fill="none" stroke="currentColor" strokeWidth={1.6} viewBox="0 0 16 16">
-        <path d="M3 8h10M9 4l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </span>
-  );
-}
 import type { SubmitInput, SubmitResult } from "./client";
 
 export type SubmitAction = (input: SubmitInput) => Promise<SubmitResult>;
@@ -36,7 +27,7 @@ function useDialog() {
 }
 
 /** Runs `submit`, reports success/failure, and keeps the dialog form from double-sending. */
-function useSubmit(submit: SubmitAction, kind: "delete" | "reserve", onDone: (duplicate: boolean) => void) {
+function useSubmit(submit: SubmitAction, kind: "delete", onDone: (duplicate: boolean) => void) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const run = (fields: Omit<SubmitInput, "kind">) => {
@@ -56,22 +47,37 @@ function useSubmit(submit: SubmitAction, kind: "delete" | "reserve", onDone: (du
 }
 
 export function DeleteAction({ submit, alreadySent }: { submit: SubmitAction; alreadySent: boolean }) {
-  const d = copy.delete.dialog;
+  const d = copy.exit.dialog;
   const dialog = useDialog();
-  const [sent, setSent] = useState(alreadySent);
+  // `done`: the site was taken offline (just now, or an earlier request is still open). The notice stays until closed.
+  const [done, setDone] = useState(alreadySent);
+  const [toastOpen, setToastOpen] = useState(true);
   const [reason, setReason] = useState("");
   const id = useId();
   const { run, error, pending, clearError } = useSubmit(submit, "delete", () => {
-    setSent(true);
+    setDone(true);
+    setToastOpen(true);
     dialog.close();
   });
 
-  useEffect(() => setSent(alreadySent), [alreadySent]);
+  useEffect(() => { if (alreadySent) setDone(true); }, [alreadySent]);
 
-  if (sent) return <p className="spl-sent" role="status">{copy.delete.sent}</p>;
+  if (done) {
+    return toastOpen ? (
+      <div className="spl-toast" role="status" aria-live="polite">
+        <div className="spl-toast-text">
+          <p lang="sl">{copy.exit.done.sl}</p>
+          <p lang="en">{copy.exit.done.en}</p>
+        </div>
+        <button type="button" className="spl-toast-x" onClick={() => setToastOpen(false)} aria-label={copy.common.close}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+        </button>
+      </div>
+    ) : null;
+  }
   return (
     <>
-      <button type="button" className="spl-btn spl-btn--delete" onClick={dialog.open}>{copy.delete.button}</button>
+      <button type="button" className="spl-btn spl-btn--delete" onClick={dialog.open}>{copy.exit.button}</button>
       <dialog ref={dialog.ref} className="spl-dialog" aria-labelledby={`${id}-t`} onClick={dialog.onBackdrop} onClose={clearError}>
         <form
           className="spl-form"
@@ -100,91 +106,6 @@ export function DeleteAction({ submit, alreadySent }: { submit: SubmitAction; al
           <div className="spl-actions">
             <button type="button" className="spl-btn spl-btn--ghost" onClick={dialog.close}>{d.cancel}</button>
             <button type="submit" className="spl-btn spl-btn--delete" disabled={pending} aria-busy={pending}>{pending ? d.pending : d.submit}</button>
-          </div>
-        </form>
-      </dialog>
-    </>
-  );
-}
-
-export function ReserveAction({
-  submit, alreadySent, formUrl,
-}: { submit: SubmitAction; alreadySent: boolean; formUrl: string }) {
-  const d = copy.reserve.dialog;
-  const dialog = useDialog();
-  const [sent, setSent] = useState(alreadySent);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [message, setMessage] = useState("");
-  const [nameError, setNameError] = useState(false);
-  const id = useId();
-  const { run, error, pending, clearError } = useSubmit(submit, "reserve", () => {
-    setSent(true);
-    dialog.close();
-  });
-
-  useEffect(() => setSent(alreadySent), [alreadySent]);
-
-  if (sent) {
-    return (
-      <>
-        <p className="spl-sent" role="status">{copy.reserve.sent}</p>
-        <div className="spl-next-box">
-          <strong>{copy.reserve.next.title}</strong>
-          <p className="spl-text">{copy.reserve.next.text}</p>
-          <a className="spl-btn spl-btn--link" href={formUrl} target="_blank" rel="noreferrer">{copy.reserve.next.link}<Arrow /></a>
-        </div>
-      </>
-    );
-  }
-  return (
-    <>
-      <button type="button" className="spl-btn spl-btn--go" onClick={dialog.open}>{copy.reserve.button}<Arrow /></button>
-      <dialog ref={dialog.ref} className="spl-dialog" aria-labelledby={`${id}-t`} onClick={dialog.onBackdrop} onClose={() => { clearError(); setNameError(false); }}>
-        <form
-          className="spl-form"
-          noValidate
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            if (!name.trim()) {
-              setNameError(true);
-              return;
-            }
-            setNameError(false);
-            run({ name: name.trim(), phone: phone.trim(), message: message.trim() });
-          }}
-        >
-          <h2 className="spl-dtitle" id={`${id}-t`}>{d.title}</h2>
-          <p className="spl-dtext">{d.intro}</p>
-          <div className="spl-fieldwrap">
-            <label className="spl-box" htmlFor={`${id}-n`}>
-            <span className="spl-fieldlabel">{d.nameLabel}</span>
-            <input
-              id={`${id}-n`}
-              className="spl-field"
-              value={name}
-              maxLength={120}
-              autoComplete="name"
-              aria-invalid={nameError}
-              aria-describedby={nameError ? `${id}-ne` : undefined}
-              onChange={(e) => setName(e.target.value)}
-            />
-            </label>
-            {nameError && <p className="spl-fieldhint" id={`${id}-ne`} role="alert">{copy.common.errors.name}</p>}
-          </div>
-          <label className="spl-box" htmlFor={`${id}-p`}>
-            <span className="spl-fieldlabel">{d.phoneLabel}</span>
-            <input id={`${id}-p`} className="spl-field" type="tel" value={phone} maxLength={40} autoComplete="tel" onChange={(e) => setPhone(e.target.value)} />
-          </label>
-          <label className="spl-box" htmlFor={`${id}-m`}>
-            <span className="spl-fieldlabel">{d.messageLabel}</span>
-            <textarea id={`${id}-m`} className="spl-field" value={message} maxLength={MAX_MESSAGE} placeholder={d.messagePlaceholder} onChange={(e) => setMessage(e.target.value)} />
-            <span className="spl-fieldhint">{copy.common.charsLeft(MAX_MESSAGE - message.length)}</span>
-          </label>
-          {error && <p className="spl-error" role="alert">{error}</p>}
-          <div className="spl-actions">
-            <button type="button" className="spl-btn spl-btn--ghost" onClick={dialog.close}>{d.cancel}</button>
-            <button type="submit" className="spl-btn spl-btn--go" disabled={pending} aria-busy={pending}>{pending ? d.pending : d.submit}</button>
           </div>
         </form>
       </dialog>
