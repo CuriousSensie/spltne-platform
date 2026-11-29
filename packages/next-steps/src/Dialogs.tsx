@@ -77,7 +77,7 @@ export function DeleteAction({ submit, alreadySent }: { submit: SubmitAction; al
   }
   return (
     <>
-      <button type="button" className="spl-linkbtn" onClick={dialog.open}>{copy.exit.button}</button>
+      <button type="button" className="spl-btn spl-btn--delete" onClick={dialog.open}>{copy.exit.button}</button>
       <dialog ref={dialog.ref} className="spl-dialog" aria-labelledby={`${id}-t`} onClick={dialog.onBackdrop} onClose={clearError}>
         <form
           className="spl-form"

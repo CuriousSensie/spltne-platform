@@ -14,10 +14,11 @@ export const DELETE_WITHIN_HOURS = 24;
 export const STUDIO_EMAIL = "info@spletne.com";
 export const STUDIO_SITE = "https://spletne.com";
 
-/** "Na voljo še 6 dni." (after "še" the noun is "dan" for 1 and "dni" otherwise). */
-export function daysLine(days: number): string {
-  if (days <= 0) return "Danes poteče.";
-  return days === 1 ? "Na voljo še 1 dan." : `Na voljo še ${days} dni.`;
+/** Short badge text: "še 1 dan", "še 2 dni", "še 6 dni" (after "še" the noun is "dan" for 1 and "dni" otherwise). */
+export function daysBadge(days: number): string {
+  if (days <= 0) return "danes poteče";
+  if (days === 1) return "še 1 dan";
+  return `še ${days} dni`;
 }
 
 /** After "po": "po 1 dnevu", "po 6 dneh". `null` (length unknown, control plane unreachable) falls back to a general phrase. */
@@ -29,14 +30,16 @@ export function afterDays(days: number | null): string {
 const eur = (n: number): string => `${n} €`;
 
 export const copy = {
-  title: "Vaša nova spletna stran je že tukaj!",
-  lead: "Zasebni predogled, viden samo vam. Brezplačen in brez obveznosti.",
+  label: "Zasebni predogled",
+  title: { before: "Vaša nova spletna stran je ", em: "že tukaj!" },
+  lead: "Viden samo vam. Brezplačen in brez obveznosti.",
   sectionAria: "Naslednji koraki za vaš predogled",
+  badgeAria: "Preostali čas predogleda",
 
   // ---- The offer: two payments, what happens for each ----
-  offer: [
-    { price: `${FIRST_PAYMENT_EUR} €`, text: "Pošljete želje, v dveh delovnih dneh prejmete dopolnjen predogled." },
-    { price: `${FINAL_PAYMENT_EUR} €`, text: "Po potrditvi stran v treh delovnih dneh zaživi na vaši domeni." },
+  steps: [
+    { title: "Pošljete želje", price: `${FIRST_PAYMENT_EUR} €`, text: "V dveh delovnih dneh prejmete dopolnjen predogled." },
+    { title: "Stran zaživi", price: `${FINAL_PAYMENT_EUR} €`, text: "Po potrditvi jo v treh delovnih dneh namestimo na vašo domeno." },
   ],
   total: `Skupaj ${TOTAL_EUR} €`,
   included: "Do 6 sklopov, vse naprave, kontakt, družbena omrežja, SEO, pravne strani, namestitev. Domena in gostovanje nista vključena.",
@@ -44,8 +47,9 @@ export const copy = {
 
   // ---- The quiet way out ----
   exit: {
+    title: "Se niste odločili?",
     /** `previewDays`: the length of a preview as reported by the control plane. */
-    body: (previewDays: number | null) => `Se niste odločili? Predogled bomo ${afterDays(previewDays)} trajno izbrisali.`,
+    body: (previewDays: number | null) => `Predogled bomo ${afterDays(previewDays)} trajno izbrisali. Izbris je brezplačen.`,
     button: "Izbriši predogled zdaj",
     /** Shown after deleting; stays until the client closes it. Slovenian first, then English. */
     done: {
@@ -65,6 +69,7 @@ export const copy = {
   },
 
   common: {
+    contact: "Vprašanja? Pišite nam na",
     close: "Zapri",
     charsLeft: (n: number) => `Še ${n} znakov`,
     errors: {

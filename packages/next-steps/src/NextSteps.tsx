@@ -1,7 +1,9 @@
-import { copy, daysLine, STUDIO_EMAIL, STUDIO_SITE } from "./copy";
+import { copy, daysBadge, STUDIO_EMAIL, STUDIO_SITE } from "./copy";
 import { daysLeft, fetchPreviewStatus, orderFormUrl, type NextStepsOptions } from "./client";
 import { DeleteAction, type SubmitAction } from "./Dialogs";
 import { FONT_VARIABLES } from "./fonts";
+import { Shader } from "./Shader";
+import { OCEAN, STREAKS } from "./shader-source";
 import { STYLES } from "./styles";
 
 export interface NextStepsProps {
@@ -12,10 +14,21 @@ export interface NextStepsProps {
   studioSite?: string;
 }
 
+const icon = { fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round" } as const;
+
+function Lock() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" strokeWidth={1.5} {...icon}>
+      <rect x="3" y="7" width="10" height="7" rx="1.5" />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    </svg>
+  );
+}
+
 function Arrow() {
   return (
     <span className="spl-arrow" aria-hidden="true">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 16 16" strokeWidth={1.6} {...icon}>
         <path d="M3 8h10M9 4l4 4-4 4" />
       </svg>
     </span>
@@ -23,9 +36,9 @@ function Arrow() {
 }
 
 /**
- * The closing section on every preview, under the footer, exactly one screen tall. One idea: the prospect has seen their
- * own site, and ordering is one step. A plain heading, the two prices, one button, and a quiet way out. Ours, not the
- * client's design: one typeface, no imagery.
+ * The closing section on every preview, under the footer, exactly one screen tall. Left: what this is and how long it is
+ * there. Right: the two steps with their prices, then the one button and the total. Below, a hairline and a quiet way
+ * out. Ours, not the client's design.
  */
 export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: NextStepsProps) {
   const status = await fetchPreviewStatus(options);
@@ -36,39 +49,53 @@ export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: N
   return (
     <section id="naslednji-koraki" className={`spl-next ${FONT_VARIABLES}`} aria-labelledby="spl-next-h">
       <style>{STYLES}</style>
-      <div className="spl-main">
-        <div className="spl-left">
-          <h2 className="spl-h2" id="spl-next-h">{copy.title}</h2>
-          <p className="spl-lead">
-            {copy.lead}
-            {days !== null && <> <strong>{daysLine(days)}</strong></>}
-          </p>
-        </div>
+      {/* The marketing site's streaks shader; the CSS beneath is its fallback. */}
+      <Shader frag={STREAKS} palette={OCEAN} speed={0.7} scale={0.6} />
+      <div className="spl-wrap">
+        <div className="spl-main">
+          <div className="spl-left">
+            <p className="spl-label"><Lock />{copy.label}</p>
+            <h2 className="spl-h2" id="spl-next-h">
+              {copy.title.before}
+              <em>{copy.title.em}</em>
+            </h2>
+            <p className="spl-lead">{copy.lead}</p>
+            {days !== null && (
+              <p className="spl-badge" data-warn={days <= 3}>
+                <span className="spl-dot" aria-hidden="true" />
+                <span className="spl-sr">{copy.badgeAria}: </span>{daysBadge(days)}
+              </p>
+            )}
+          </div>
 
-        <div className="spl-right">
-          <ul className="spl-offer">
-            {copy.offer.map((row) => (
-              <li key={row.price}>
-                <span className="spl-price">{row.price}</span>
-                <span className="spl-what">{row.text}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="spl-deal">
-            <a className="spl-btn" href={formUrl} target="_blank" rel="noreferrer">{copy.button}<Arrow /></a>
-            <div className="spl-deal-note">
-              <strong>{copy.total}</strong>
-              <span>{copy.included}</span>
+          <div className="spl-right">
+            <ol className="spl-steps">
+              {copy.steps.map((step) => (
+                <li key={step.title}>
+                  <div>
+                    <strong>{step.title} · <em>{step.price}</em></strong>
+                    <span>{step.text}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="spl-primary">
+              <a className="spl-btn spl-btn--go" href={formUrl} target="_blank" rel="noreferrer">{copy.button}<Arrow /></a>
+              <p className="spl-total"><strong>{copy.total}</strong><span>{copy.included}</span></p>
             </div>
           </div>
         </div>
-      </div>
 
-      <div className="spl-exit">
-        <p className="spl-exit-text">{copy.exit.body(status?.previewDays ?? null)}</p>
-        <DeleteAction submit={submit} alreadySent={open.has("delete")} />
-        <a className="spl-mail" href={`mailto:${STUDIO_EMAIL}`}>{STUDIO_EMAIL}</a>
+        <div className="spl-exit">
+          <div className="spl-exit-copy">
+            <p className="spl-exit-title">{copy.exit.title}</p>
+            <p className="spl-exit-text">{copy.exit.body(status?.previewDays ?? null)}</p>
+          </div>
+          <div className="spl-exit-action">
+            <DeleteAction submit={submit} alreadySent={open.has("delete")} />
+            <p className="spl-foot">{copy.common.contact} <a href={`mailto:${STUDIO_EMAIL}`}>{STUDIO_EMAIL}</a></p>
+          </div>
+        </div>
       </div>
     </section>
   );
