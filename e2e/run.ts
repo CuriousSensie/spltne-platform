@@ -276,7 +276,7 @@ async function main(): Promise<void> {
     const statusNoAuth = await fetch(`${ADMIN_URL}/api/sites/${SLUG}/status`);
     check("status API refuses a call without a token", statusNoAuth.status === 401, `${statusNoAuth.status}`);
 
-    const orderLink = await ns.getByRole("link", { name: /Naroči po svojih željah/ }).getAttribute("href");
+    const orderLink = await ns.getByRole("link", { name: /Naroči spremembe/ }).getAttribute("href");
     check("the offer shows 59 € + 200 € = 259 € and the order button opens the form with this preview filled in", (await ns.innerText()).includes("259 €") && Boolean(orderLink?.includes(`site=${encodeURIComponent(SITE_HOST)}`) && orderLink.includes("ref=preview") && orderLink.includes("intent=order")), String(orderLink));
 
     // the marketing site: wrong code, then the real code redirects to the preview host

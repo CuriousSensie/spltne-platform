@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { orderFormUrl, daysLeft, fetchPreviewStatus, postRequest, SubmitSchema, type NextStepsOptions } from "./client";
-import { afterDays, copy, daysBadge, FINAL_PAYMENT_EUR, FIRST_PAYMENT_EUR, TOTAL_EUR } from "./copy";
+import { afterDays, copy, daysLine, FINAL_PAYMENT_EUR, FIRST_PAYMENT_EUR, TOTAL_EUR } from "./copy";
 
 const opts = (fetchImpl: typeof fetch): NextStepsOptions => ({ baseUrl: "https://app.spletne.com/", slug: "acme", token: "tok", fetchImpl });
 const quiet = () => vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -16,21 +16,22 @@ describe("days", () => {
   });
 
   it("uses Slovenian wording for 0, 1, 2 and more days", () => {
-    expect(daysBadge(0)).toBe("danes poteče");
-    expect(daysBadge(1)).toBe("še 1 dan");
-    expect(daysBadge(2)).toBe("še 2 dni");
-    expect(daysBadge(6)).toBe("še 6 dni");
+    expect(daysLine(0)).toBe("Danes poteče.");
+    expect(daysLine(1)).toBe("Na voljo še 1 dan.");
+    expect(daysLine(2)).toBe("Na voljo še 2 dni.");
+    expect(daysLine(6)).toBe("Na voljo še 6 dni.");
     expect(afterDays(1)).toBe("po 1 dnevu");
     expect(afterDays(6)).toBe("po 6 dneh");
     expect(copy.exit.body(6)).toContain("bomo po 6 dneh trajno izbrisali");
-    expect(copy.exit.body(null)).toContain("po izteku predogleda");
+    expect(copy.exit.body(null)).toContain("ob izteku");
   });
 
   it("keeps the amounts consistent in the texts", () => {
     expect(TOTAL_EUR).toBe(FIRST_PAYMENT_EUR + FINAL_PAYMENT_EUR);
-    expect(copy.offer.steps[0]?.title).toContain("59 €");
-    expect(copy.offer.steps[1]?.title).toContain("200 €");
-    expect(copy.offer.total.value).toBe("259 €");
+    expect(copy.offer[0]?.price).toBe("59 €");
+    expect(copy.offer[1]?.price).toBe("200 €");
+    expect(copy.total).toBe("Skupaj 259 €");
+    expect(copy.button).toContain("59 €");
     expect(copy.exit.done.sl).toContain("24 urah");
     expect(copy.exit.done.en).toContain("24 hours");
   });

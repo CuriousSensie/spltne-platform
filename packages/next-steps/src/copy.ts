@@ -14,71 +14,38 @@ export const DELETE_WITHIN_HOURS = 24;
 export const STUDIO_EMAIL = "info@spletne.com";
 export const STUDIO_SITE = "https://spletne.com";
 
-/** Short badge text: "še 1 dan", "še 2 dni", "še 6 dni" (after "še" the noun is "dan" for 1 and "dni" otherwise). */
-export function daysBadge(days: number): string {
-  if (days <= 0) return "danes poteče";
-  if (days === 1) return "še 1 dan";
-  if (days === 2) return "še 2 dni";
-  return `še ${days} dni`;
+/** "Na voljo še 6 dni." (after "še" the noun is "dan" for 1 and "dni" otherwise). */
+export function daysLine(days: number): string {
+  if (days <= 0) return "Danes poteče.";
+  return days === 1 ? "Na voljo še 1 dan." : `Na voljo še ${days} dni.`;
 }
 
 /** After "po": "po 1 dnevu", "po 6 dneh". `null` (length unknown, control plane unreachable) falls back to a general phrase. */
 export function afterDays(days: number | null): string {
-  if (days === null) return "po izteku predogleda";
+  if (days === null) return "ob izteku";
   return days === 1 ? "po 1 dnevu" : `po ${days} dneh`;
 }
 
 const eur = (n: number): string => `${n} €`;
 
 export const copy = {
-  // ---- 1. Header: label, headline, intro ----
-  label: "Zasebni predogled",
-  title: { before: "Vaša nova spletna stran je ", em: "že tukaj!" },
-  intro: [
-    "Za vaše podjetje smo pripravili brezplačen predogled nove spletne strani. Na podlagi vaše obstoječe predstavitve smo zasnovali sodobnejšo podobo, ki vašo ponudbo predstavi pregledno, privlačno in profesionalno.",
-    "Predogled je zaseben, viden samo vam in vas k ničemur ne zavezuje.",
-    "Poglejte, kakšen vtis bi vaše podjetje lahko naredilo na spletu.",
-  ],
+  title: "Vaša nova spletna stran je že tukaj!",
+  lead: "Zasebni predogled, viden samo vam. Brezplačen in brez obveznosti.",
   sectionAria: "Naslednji koraki za vaš predogled",
-  badgeAria: "Preostali čas predogleda",
 
-  // ---- 2. Offer ----
-  offer: {
-    label: "2. Ponudba",
-    steps: [
-      {
-        title: `Po vaših željah · ${eur(FIRST_PAYMENT_EUR)}`,
-        text: "Pošljite nam fotografije, besedila, logotip in želene spremembe. Stran prilagodimo vašemu podjetju in ponudbi. Dopolnjen predogled prejmete v dveh delovnih dneh.",
-      },
-      {
-        title: `Vaša stran zaživi · še ${eur(FINAL_PAYMENT_EUR)}`,
-        text: "Ko potrdite končno podobo, jo v treh delovnih dneh namestimo na vašo domeno.",
-      },
-    ],
-    total: { label: "Skupaj", value: eur(TOTAL_EUR) },
-    includedLabel: "Vključeno:",
-    included: [
-      "Do 6 vsebinskih sklopov",
-      "Prilagoditev vsem napravam",
-      "Kontaktni obrazec ali gumb za klic",
-      "Povezave do družbenih omrežij",
-      "Osnovni SEO",
-      "Pravne strani",
-      "Namestitev",
-    ],
-    excluded: "Domena in gostovanje nista vključena.",
-    /** The button opens the order form on spletne.com; after sending, the client pays the first part. */
-    button: `Naroči po svojih željah (${eur(FIRST_PAYMENT_EUR)})`,
-  },
+  // ---- The offer: two payments, what happens for each ----
+  offer: [
+    { price: `${FIRST_PAYMENT_EUR} €`, text: "Pošljete želje, v dveh delovnih dneh prejmete dopolnjen predogled." },
+    { price: `${FINAL_PAYMENT_EUR} €`, text: "Po potrditvi stran v treh delovnih dneh zaživi na vaši domeni." },
+  ],
+  total: `Skupaj ${TOTAL_EUR} €`,
+  included: "Do 6 sklopov, vse naprave, kontakt, družbena omrežja, SEO, pravne strani, namestitev. Domena in gostovanje nista vključena.",
+  button: `Naroči spremembe · ${FIRST_PAYMENT_EUR} €`,
 
-  // ---- 3. Delete ----
+  // ---- The quiet way out ----
   exit: {
-    label: "3. Izbris",
-    title: "Se niste odločili? Brez skrbi.",
     /** `previewDays`: the length of a preview as reported by the control plane. */
-    body: (previewDays: number | null) =>
-      `Predogled je brezplačen in brez obveznosti. Če naročila ne oddate, bomo ${afterDays(previewDays)} trajno izbrisali predogled, skupaj z vsemi fotografijami, besedili in logotipi, ki smo jih uporabili. Stran ne bo več dostopna, teh vsebin pa ne bomo več hranili.`,
-    hint: "Želite izbrisati predogled že zdaj? Z enim klikom bomo odstranili stran in vse navedene vsebine. Izbris je brezplačen in vam ne povzroči nobenih stroškov.",
+    body: (previewDays: number | null) => `Se niste odločili? Predogled bomo ${afterDays(previewDays)} trajno izbrisali.`,
     button: "Izbriši predogled zdaj",
     /** Shown after deleting; stays until the client closes it. Slovenian first, then English. */
     done: {
@@ -104,7 +71,5 @@ export const copy = {
       generic: "Zahteve ni bilo mogoče poslati. Poskusite znova ali nam pišite.",
       limited: "Poslali ste preveč zahtev. Poskusite znova čez nekaj časa.",
     },
-    contact: "Vprašanja? Pišite nam na",
-    more: { text: "Več informacij o postopku, cenah in pogostih vprašanjih najdete na ", link: "spletne.com" },
   },
 } as const;
