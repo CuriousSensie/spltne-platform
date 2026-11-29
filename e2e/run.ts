@@ -267,7 +267,7 @@ async function main(): Promise<void> {
 
     // the shared "next steps" block under the footer: days left, delete and reserve go to the admin
     const ns = cp.locator("#naslednji-koraki");
-    check("next-steps block is under the content with the days left", await ns.isVisible() && (await ns.innerText()).includes("še 14 dni"), await ns.innerText());
+    check("next-steps block is under the content with the days left", await ns.isVisible() && (await ns.innerText()).includes("še 6 dni"), await ns.innerText());
     const requestsUrl = `${ADMIN_URL}/api/sites/${SLUG}/requests`;
     const noAuth = await fetch(requestsUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "delete" }) });
     check("requests API refuses a call without a token", noAuth.status === 401, `${noAuth.status}`);
@@ -276,37 +276,9 @@ async function main(): Promise<void> {
     const statusNoAuth = await fetch(`${ADMIN_URL}/api/sites/${SLUG}/status`);
     check("status API refuses a call without a token", statusNoAuth.status === 401, `${statusNoAuth.status}`);
 
-    await ns.getByRole("button", { name: "Izbriši spletno stran" }).click();
-    const delDialog = cp.locator("dialog[open]");
-    await delDialog.waitFor({ timeout: 10_000 });
-    await delDialog.getByLabel(/Zakaj stran ni po vašem okusu/).fill("Preveč modra za nas.");
-    await delDialog.getByRole("button", { name: "Pošlji zahtevo za izbris" }).click();
-    await ns.getByText("Zahtevo za izbris smo prejeli").waitFor({ timeout: 20_000 });
-    check("delete request is confirmed in the block", true);
-    await cp.reload();
-    check("the confirmation survives a reload (state comes from the admin)", await cp.locator("#naslednji-koraki").getByText("Zahtevo za izbris smo prejeli").isVisible());
-    check("deleting does not lock the preview (stays live until we delete it)", await cp.locator("#naslednji-koraki").isVisible() && !cp.url().includes("/gate"), cp.url());
+    const orderLink = await ns.getByRole("link", { name: /Naroči po svojih željah/ }).getAttribute("href");
+    check("the offer shows 59 € + 200 € = 259 € and the order button opens the form with this preview filled in", (await ns.innerText()).includes("259 €") && Boolean(orderLink?.includes(`site=${encodeURIComponent(SITE_HOST)}`) && orderLink.includes("ref=preview") && orderLink.includes("intent=order")), String(orderLink));
 
-    await cp.locator("#naslednji-koraki").getByRole("button", { name: /Rezerviraj predogled/ }).click();
-    const resDialog = cp.locator("dialog[open]");
-    await resDialog.waitFor({ timeout: 10_000 });
-    await resDialog.getByRole("button", { name: "Pošlji rezervacijo" }).click();
-    check("reserve asks for a name before sending", await resDialog.getByText("Vpišite ime.").isVisible());
-    await resDialog.getByLabel("Ime in priimek").fill("Ana Novak");
-    await resDialog.getByLabel(/Vaše želje/).fill("Prosim večji logotip.");
-    await resDialog.getByRole("button", { name: "Pošlji rezervacijo" }).click();
-    await cp.locator("#naslednji-koraki").getByText("Rezervacijo smo prejeli").waitFor({ timeout: 20_000 });
-    const formLink = await cp.locator("#naslednji-koraki").getByRole("link", { name: /Odpri obrazec/ }).getAttribute("href");
-    check("reserve confirms and links to the changes form with this preview filled in", Boolean(formLink?.includes(`site=${encodeURIComponent(SITE_HOST)}`) && formLink.includes("ref=preview")), String(formLink));
-
-    await p.goto(`${ADMIN_URL}/`);
-    check("admin dashboard lists both requests under Needs attention", await p.getByRole("heading", { name: "Needs attention" }).isVisible() && (await p.locator(".reqs .chip.req").allInnerTexts()).sort().join(",") === "Delete,Reserve", (await p.locator(".reqs").allInnerTexts()).join("|"));
-    await p.goto(`${ADMIN_URL}/sites/${SLUG}`);
-    const reqCard = p.locator("[aria-labelledby=requests-h]");
-    check("site page shows the reason, the name and the delete-by checklist", (await reqCard.innerText()).includes("Preveč modra za nas.") && (await reqCard.innerText()).includes("Ana Novak") && (await reqCard.innerText()).includes("spletne teardown"), await reqCard.innerText());
-    await reqCard.getByRole("button", { name: "Mark as handled" }).first().click();
-    await reqCard.getByText("handled", { exact: true }).first().waitFor({ timeout: 15_000 });
-    check("a request can be marked as handled", (await reqCard.getByRole("button", { name: "Mark as handled" }).count()) === 1);
     // the marketing site: wrong code, then the real code redirects to the preview host
     run("pnpm", ["exec", "next", "dev", "-p", String(MARKETING_PORT)], MARKETING_DIR, {
       CONTROL_PLANE_URL: ADMIN_URL, MARKETING_API_KEY: adminEnv.MARKETING_API_KEY as string,
@@ -360,6 +332,40 @@ async function main(): Promise<void> {
     } catch {
       check("server rejects over-long content", false, `msgs=${JSON.stringify(await p.locator(".msg").allInnerTexts())} len=${(await p.getByLabel("Subtitle").inputValue()).length}`);
     }
+
+    // Delete: access ends at once, a notice stays until closed, and the request waits for the manual teardown
+    await cp.goto(`http://${SITE_HOST}/`);
+    const nsDel = cp.locator("#naslednji-koraki");
+    await nsDel.getByRole("button", { name: "Izbriši predogled zdaj" }).click();
+    const delDialog = cp.locator("dialog[open]");
+    await delDialog.waitFor({ timeout: 10_000 });
+    await delDialog.getByLabel(/Zakaj stran ni po vašem okusu/).fill("Preveč modra za nas.");
+    await delDialog.getByRole("button", { name: "Izbriši predogled" }).click();
+    const notice = cp.getByRole("status").filter({ hasText: "Vaša spletna stran je bila umaknjena" });
+    await notice.waitFor({ timeout: 20_000 });
+    check("deleting shows the notice in Slovenian and English", (await notice.innerText()).includes("Your website has been taken offline"));
+    await cp.waitForTimeout(2_000);
+    check("the notice stays until the client closes it", await notice.isVisible());
+    await notice.getByRole("button", { name: "Zapri" }).click();
+    check("the X closes the notice", !(await notice.isVisible()));
+    let loggedOut = false;
+    for (let i = 0; i < 15 && !loggedOut; i++) {
+      await cp.goto(`http://${SITE_HOST}/`);
+      loggedOut = cp.url().includes("/gate");
+      if (!loggedOut) await cp.waitForTimeout(3_000);
+    }
+    check("the open session ends within seconds of the delete", loggedOut, cp.url());
+    const revoked = await post(newPw, "9.9.9.6");
+    check("the password no longer works after the delete", revoked.status !== 303, `${revoked.status}`);
+
+    await p.goto(`${ADMIN_URL}/`);
+    check("admin dashboard lists the delete request under Needs attention", await p.getByRole("heading", { name: "Needs attention" }).isVisible() && (await p.locator(".reqs .chip.req").allInnerTexts()).join(",") === "Delete", (await p.locator(".reqs").allInnerTexts()).join("|"));
+    await p.goto(`${ADMIN_URL}/sites/${SLUG}`);
+    const reqCard = p.locator("[aria-labelledby=requests-h]");
+    check("site page shows the reason and the delete-by checklist", (await reqCard.innerText()).includes("Preveč modra za nas.") && (await reqCard.innerText()).includes("spletne teardown") && (await reqCard.innerText()).includes("already revoked"), await reqCard.innerText());
+    await reqCard.getByRole("button", { name: "Mark as handled" }).first().click();
+    await reqCard.getByText("handled", { exact: true }).first().waitFor({ timeout: 15_000 });
+    check("a request can be marked as handled", (await reqCard.getByRole("button", { name: "Mark as handled" }).count()) === 0);
   } finally {
     await browser.close();
   }
