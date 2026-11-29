@@ -17,3 +17,4 @@ export {
 export { createMemoryRateLimiter, type RateLimiter, type RateLimitResult } from "./ratelimit";
 export { applySecurityHeaders, NO_INDEX, ROBOTS_TXT } from "./headers";
 export { getClientIp, getRequestHost, safeNextPath, verifyBearer } from "./request";
+export { createStatusCheck, type StatusCheckOptions } from "./status-check";

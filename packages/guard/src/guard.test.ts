@@ -5,6 +5,7 @@ import {
   type TicketRedeemer,
   createGuard,
   createMemoryRateLimiter,
+  createStatusCheck,
   safeNextPath,
   sessionCookieName,
   signSession,
@@ -277,5 +278,47 @@ describe("gate: login ticket from spletne.com", () => {
     expect(redeem).toHaveBeenCalledTimes(1);
     const down = createGateHandlers({ secret: SECRET, verifyPassword: okVerifier, redeemTicket: async () => { throw new Error("down"); }, sleep: noSleep });
     expect((await down.GET(get("?t=good-ticket-0123456789"))).status).toBe(503);
+  });
+});
+
+describe("createStatusCheck", () => {
+  const opts = (f: unknown, now: () => number = () => 0) =>
+    ({ baseUrl: "https://app.spletne.com/", slug: "acme", token: "tok", fetchImpl: f as typeof fetch, now }) as const;
+
+  it("asks the control plane with the site token and caches the answer briefly", async () => {
+    let t = 0;
+    const f = vi.fn(async () => Response.json({ status: "live" }));
+    const check = createStatusCheck(opts(f, () => t));
+    expect(await check()).toBe(true);
+    expect(await check()).toBe(true);
+    expect(f).toHaveBeenCalledTimes(1);
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://app.spletne.com/api/sites/acme/status");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+    t = 16_000;
+    await check();
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends the session once the site is no longer live or no longer exists", async () => {
+    expect(await createStatusCheck(opts(async () => Response.json({ status: "expired" })))()).toBe(false);
+    expect(await createStatusCheck(opts(async () => new Response("{}", { status: 404 })))()).toBe(false);
+  });
+
+  it("keeps the session when the control plane is unreachable, using the last known answer", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let t = 0;
+    let up = true;
+    const f = vi.fn(async () => {
+      if (!up) throw new Error("down");
+      return Response.json({ status: "expired" });
+    });
+    const check = createStatusCheck(opts(f, () => t));
+    expect(await check()).toBe(false);
+    up = false;
+    t = 20_000;
+    expect(await check()).toBe(false); // last known: revoked stays revoked
+    const fresh = createStatusCheck(opts(f, () => t));
+    expect(await fresh()).toBe(true); // nothing known yet: fail open
   });
 });

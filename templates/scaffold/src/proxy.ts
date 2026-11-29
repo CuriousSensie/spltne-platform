@@ -1,10 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createGuard, verifyBearer } from "@spletne/guard";
+import { createGuard, createStatusCheck, verifyBearer } from "@spletne/guard";
 import { env } from "@/lib/env";
+
+const sessionIsLive = createStatusCheck({ baseUrl: env.controlPlaneUrl, slug: env.slug, token: env.apiToken });
 
 const guard = createGuard({
   secret: env.sessionSecret,
   secureCookie: env.secureCookie,
+  // Ends a session within seconds of the preview being revoked (the client pressed Delete), not only at cookie expiry.
+  checkSession: () => sessionIsLive(),
   // The control plane tells us to refresh content after a publish.
   bypass: (request) =>
     request.method === "POST" &&
