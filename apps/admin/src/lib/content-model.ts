@@ -139,3 +139,34 @@ export function matchesQuery(leaf: Leaf, query: string): boolean {
   const hay = [...leaf.crumbs, leaf.label, leaf.text].join(" ").toLowerCase();
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
+
+/**
+ * Make a stored draft fit the current schema: keys the schema no longer knows are dropped and missing or
+ * wrongly-typed values fall back to `defaults`. Partner edits that still fit are kept. Without this a draft
+ * saved before a schema change keeps its removed keys, and the strict validator then refuses every save.
+ */
+export function conformToSchema(schema: JsonSchema, value: unknown, defaults: unknown): unknown {
+  switch (typeOf(schema)) {
+    case "object": {
+      const props = schema.properties;
+      if (!props) return isRecord(value) ? value : defaults;
+      const src = isRecord(value) ? value : {};
+      const def = isRecord(defaults) ? defaults : {};
+      const out: Record<string, unknown> = {};
+      for (const [key, child] of Object.entries(props)) {
+        const next = conformToSchema(child, src[key], def[key]);
+        if (next !== undefined) out[key] = next;
+      }
+      return out;
+    }
+    case "array": {
+      if (!Array.isArray(value)) return defaults;
+      const defItems = Array.isArray(defaults) ? defaults : [];
+      return value.map((item, i) => conformToSchema(schema.items ?? {}, item, defItems[i]));
+    }
+    case "string": return typeof value === "string" ? value : defaults;
+    case "number": case "integer": return typeof value === "number" ? value : defaults;
+    case "boolean": return typeof value === "boolean" ? value : defaults;
+    default: return value === undefined ? defaults : value;
+  }
+}

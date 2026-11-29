@@ -1,13 +1,13 @@
 import { emailConfigured, notifyInbox, requestEmail, sendMail } from "./mailer";
 import {
-  DELETE_GRACE_DAYS, createRequest, markRequestNotified, type CreateRequestOutcome, type Deps,
+  DELETE_WITHIN_HOURS, createRequest, markRequestNotified, revokeSiteForDeletion, type CreateRequestOutcome, type Deps,
 } from "./services";
 import type { RequestKind } from "./types";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
-/** The date after which a delete request may be carried out (we keep the site a few days, just in case). */
-export const deleteByDate = (requestedAt: Date): Date => new Date(requestedAt.getTime() + DELETE_GRACE_DAYS * DAY_MS);
+/** The time by which a delete request must be carried out by hand (access has already ended). */
+export const deleteByDate = (requestedAt: Date): Date => new Date(requestedAt.getTime() + DELETE_WITHIN_HOURS * HOUR_MS);
 
 export type SubmitOutcome = CreateRequestOutcome & { emailed?: boolean };
 
@@ -22,6 +22,9 @@ export async function submitClientRequest(
   fetchImpl: typeof fetch = fetch,
 ): Promise<SubmitOutcome> {
   const outcome = await createRequest(deps, input);
+  // Delete ends access straight away. Also on a repeat click (idempotent), so a failed first attempt can be retried.
+  // A failure propagates: the client must not be told it worked while the password still does.
+  if (input.kind === "delete" && outcome.ok) await revokeSiteForDeletion(deps, input.slug);
   if (!outcome.ok || outcome.duplicate) return outcome;
 
   const { request, site } = outcome;

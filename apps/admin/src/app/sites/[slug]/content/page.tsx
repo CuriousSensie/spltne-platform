@@ -4,6 +4,7 @@ import { ContentEditor } from "@/components/content-editor";
 import { IconExternal } from "@/components/icons";
 import { SiteTabs } from "@/components/site-tabs";
 import { Topbar } from "@/components/topbar";
+import { conformToSchema, type JsonSchema } from "@/lib/content-model";
 import { requireAdmin } from "@/lib/admin-session";
 import { getDeps } from "@/lib/runtime";
 
@@ -35,7 +36,7 @@ export default async function ContentPage({ params }: { params: Promise<{ slug: 
           <ContentEditor
             slug={slug}
             schema={content.schemaJson}
-            initial={content.draft ?? content.defaults}
+            initial={content.draft == null ? content.defaults : conformToSchema(content.schemaJson as JsonSchema, content.draft, content.defaults)}
             defaults={content.defaults}
             published={content.published}
           />

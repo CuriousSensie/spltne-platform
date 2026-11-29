@@ -14,11 +14,12 @@ import {
   verifyPasswordHash,
 } from "./crypto";
 import { hostFor, validateSlug } from "./slug";
+import { conformToSchema, type JsonSchema } from "./content-model";
 import {
   DuplicateError, type RequestKind, type SiteRecord, type SiteRequest, type SiteStatus, type Store,
 } from "./types";
 
-export const PREVIEW_DAYS = 14;
+export const PREVIEW_DAYS = 6;
 
 /** A password the admin typed in was rejected; the message is safe to show. */
 export class InvalidPasswordError extends Error {}
@@ -288,6 +289,22 @@ export async function markDeleted(deps: Deps, slug: string): Promise<void> {
   await deps.store.deleteRequestsFor(slug);
 }
 
+/**
+ * The client pressed Delete. Access ends now: the site stops accepting its password and the preview code (login and
+ * ticket refuse an expired site, and the sites' session check logs out anyone still inside). Idempotent. The content
+ * and personal data stay until the manual teardown (within DELETE_WITHIN_HOURS), which calls `markDeleted`.
+ */
+export async function revokeSiteForDeletion(deps: Deps, slug: string): Promise<void> {
+  const site = await deps.store.getSiteBySlug(slug);
+  if (!site) throw new Error(`Unknown site: ${slug}`);
+  if (site.status === "deleted") return;
+  await deps.store.updateSite(slug, {
+    status: "expired",
+    // Not a valid code any more, so it cannot be typed on spletne.com either.
+    codeHash: `revoked-${site.id}`,
+  });
+}
+
 // ---------- one-off migration: earlier previews have a random code that is not their password ----------
 
 export interface SyncCodesReport {
@@ -337,8 +354,8 @@ export async function syncCodesFromPasswords(deps: Deps, opts: { apply: boolean 
 
 /** Per site: at most 5 new requests per hour, so a leaked session cannot flood our inbox. */
 export const REQUEST_LIMIT = { max: 5, windowMs: 60 * 60 * 1000 };
-/** We keep a site this long after a delete request before removing it by hand. Shown to the client and in the admin. */
-export const DELETE_GRACE_DAYS = 3;
+/** Access ends the moment the client presses Delete; everything is then removed by hand within this many hours. Shown to the client and in the admin. */
+export const DELETE_WITHIN_HOURS = 24;
 export const REQUEST_MAX = { message: 1000, name: 120, phone: 40 } as const;
 
 /** Trims, drops control characters (newlines and tabs stay in the message) and caps the length. */
@@ -354,6 +371,8 @@ export interface PreviewStatus {
   expiresAt: string;
   /** Kinds the client already sent and we have not handled yet. */
   openRequests: RequestKind[];
+  /** Length of a preview in days, so the block's texts never hard-code it. */
+  previewDays: number;
 }
 
 /** What the site's "next steps" block shows. The token only unlocks its own site (same rule as `readPublished`). */
@@ -369,6 +388,7 @@ export async function getPreviewStatus(
     status: effectiveStatus(site, nowOf(deps)),
     expiresAt: site.expiresAt.toISOString(),
     openRequests: [...new Set(open.map((r) => r.kind))],
+    previewDays: PREVIEW_DAYS,
   };
 }
 
@@ -434,8 +454,10 @@ export async function setSchema(
   await deps.store.upsertContent(slug, {
     schemaJson,
     defaults,
-    // First sync seeds the draft; later syncs keep the partner's edits.
-    draft: existing?.draft ?? defaults,
+    // First sync seeds the draft; later syncs keep the partner's edits but drop keys the new schema removed.
+    draft: existing?.draft === undefined || existing.draft === null
+      ? defaults
+      : conformToSchema(schemaJson as JsonSchema, existing.draft, defaults),
     updatedAt: nowOf(deps),
     updatedBy: existing?.updatedBy ?? "system",
   });

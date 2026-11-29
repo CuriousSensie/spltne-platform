@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryStore } from "./memory-store";
 import {
-  CODE_GLOBAL_LOCKOUT, CODE_LOCKOUT, DELETE_GRACE_DAYS, InvalidPasswordError, LOCKOUT, PREVIEW_DAYS, PasswordInUseError, TICKET_TTL_MS, redeemTicket, REQUEST_LIMIT, cleanText, createRequest,
+  CODE_GLOBAL_LOCKOUT, CODE_LOCKOUT, DELETE_WITHIN_HOURS, InvalidPasswordError, LOCKOUT, PREVIEW_DAYS, PasswordInUseError, TICKET_TTL_MS, redeemTicket, REQUEST_LIMIT, cleanText, createRequest,
   createSite, extendSite, getPreviewStatus, markDeleted, markRequestHandled, publish, syncCodesFromPasswords,
   readClientPassword, readPublished, resolvePreviewCode, rotatePassword, saveDraft, setSchema, effectiveStatus,
   verifySitePassword, type Deps,
@@ -60,7 +60,7 @@ describe("crypto + slug helpers", () => {
 });
 
 describe("createSite", () => {
-  it("stores only hashes, host and a 14-day expiry", async () => {
+  it("stores only hashes, host and a 6-day expiry", async () => {
     const { site, password, apiToken } = await make();
     expect(site.host).toBe("acme.spletne.com");
     expect(site.contactEmail).toBe("owner@acme.si");
@@ -225,7 +225,7 @@ describe("login tickets (spletne.com -> preview)", () => {
 });
 
 describe("lifecycle", () => {
-  it("shows expired from day 14 without any job, and extending revives", async () => {
+  it("shows expired from day 6 without any job, and extending revives", async () => {
     await make();
     const site = (await deps.store.getSiteBySlug("acme"))!;
     expect(effectiveStatus(site, clock)).toBe("live");
@@ -262,6 +262,18 @@ describe("content", () => {
     expect(await readPublished(deps, { token: b.apiToken, slug: "acme" })).toBeNull();
     await setSchema(deps, "acme", { type: "object", v: 2 }, { hero: "Default" }); // resync keeps edits
     expect((await deps.store.getContent("acme"))?.draft).toEqual({ hero: "Novo" });
+  });
+
+  it("a resync drops keys the new schema removed and fills new required sections", async () => {
+    await make();
+    const str = { type: "string" };
+    const v1 = { type: "object", properties: { nav: { type: "object", properties: { about: str, home: str } }, cta: { type: "object", properties: { quote: str, title: str } } } };
+    await setSchema(deps, "acme", v1, { nav: { about: "O nas", home: "Domov" }, cta: { quote: "Q", title: "T" } });
+    await saveDraft(deps, "acme", { nav: { about: "O nas", home: "Moj domov" }, cta: { quote: "Q", title: "Moj naslov" } }, "partner@spletne.com");
+
+    const v2 = { type: "object", properties: { nav: { type: "object", properties: { home: str } }, cta: { type: "object", properties: { title: str } }, why: { type: "object", properties: { title: str } } } };
+    await setSchema(deps, "acme", v2, { nav: { home: "Domov" }, cta: { title: "T" }, why: { title: "Zakaj" } });
+    expect((await deps.store.getContent("acme"))?.draft).toEqual({ nav: { home: "Moj domov" }, cta: { title: "Moj naslov" }, why: { title: "Zakaj" } });
   });
 });
 
@@ -321,6 +333,7 @@ describe("client requests (delete / reserve)", () => {
       status: "live",
       expiresAt: new Date(clock.getTime() + PREVIEW_DAYS * DAY).toISOString(),
       openRequests: [],
+      previewDays: PREVIEW_DAYS,
     });
     expect(await getPreviewStatus(deps, { token: a.apiToken, slug: "other" })).toBeNull();
     expect(await getPreviewStatus(deps, { token: "nope", slug: "acme" })).toBeNull();
@@ -384,7 +397,7 @@ describe("client requests (delete / reserve)", () => {
     expect(cleanText("a\u0007b\nc", 50)).toBe("a b c");
     expect(cleanText("a\u0007b\nc", 50, true)).toBe("a b\nc");
     expect(cleanText("  " + "x".repeat(20) + "  ", 5)).toBe("xxxxx");
-    expect(DELETE_GRACE_DAYS).toBe(3);
+    expect(DELETE_WITHIN_HOURS).toBe(24);
   });
 });
 

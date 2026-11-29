@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryStore } from "./memory-store";
 import { submitClientRequest } from "./requests";
-import { createSite, type Deps } from "./services";
+import { createSite, redeemTicket, resolvePreviewCode, verifySitePassword, type Deps } from "./services";
 
 let deps: Deps;
 beforeEach(() => {
@@ -31,6 +31,25 @@ describe("submitClientRequest", () => {
     expect(body).toMatchObject({ to: ["us@spletne.com"], reply_to: "owner@acme.si", subject: "Delete request: Acme d.o.o." });
     expect(String(body.text)).toContain("Too blue");
     expect((await deps.store.listRequests({ slug: "acme" }))[0]).toMatchObject({ notified: true });
+  });
+
+  it("a delete request ends access at once: password, preview code and status all refuse, and a repeat click is safe", async () => {
+    const site = await acme();
+    const login = () => verifySitePassword(deps, { token: site.apiToken, host: site.site.host, password: site.password, ip: "1.1.1.1" });
+    expect(await login()).toMatchObject({ ok: true });
+    const out = await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "delete" });
+    expect(out).toMatchObject({ ok: true, duplicate: false });
+    expect(await login()).toEqual({ ok: false, reason: "expired" });
+    expect(await resolvePreviewCode(deps, { code: site.password, ip: "1.1.1.1" })).toEqual({ found: false });
+    expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("expired");
+    expect(await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "delete" })).toEqual({ ok: true, duplicate: true });
+    expect(await redeemTicket(deps, { token: site.apiToken, host: site.site.host, ticket: "x" })).toEqual({ ok: false, reason: "expired" });
+  });
+
+  it("a reservation does not touch access", async () => {
+    const site = await acme();
+    await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "reserve" });
+    expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("live");
   });
 
   it("keeps the request when the email fails, flagged as not notified", async () => {

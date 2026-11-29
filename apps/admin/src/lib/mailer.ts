@@ -1,3 +1,5 @@
+import { PREVIEW_DAYS } from "./services";
+
 /** Transactional email through Resend's HTTP API (no SDK needed). */
 export function emailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
@@ -41,7 +43,7 @@ export function accessEmail(input: { businessName: string; host: string; passwor
       ``,
       `Predogled lahko odprete tudi na spletne.com: tam vnesite isto geslo, pa vas stran prijavi samodejno.`,
       ``,
-      `Predogled je zaseben in je na voljo 14 dni.`,
+      `Predogled je zaseben in je na voljo ${PREVIEW_DAYS} dni.`,
       ``,
       `Spletne.com`,
     ].join("\n"),
@@ -76,7 +78,7 @@ export function requestEmail(input: {
     input.message || "-",
     "",
   ];
-  if (isDelete && input.deleteByIso) lines.push(`Keep it until ${input.deleteByIso.slice(0, 10)}, then delete everything by hand (checklist in the admin).`);
+  if (isDelete && input.deleteByIso) lines.push(`Access is already revoked (password and code stopped working). Delete everything by hand by ${input.deleteByIso.slice(0, 16).replace("T", " ")} UTC (checklist in the admin).`);
   else lines.push("Reply to this email to answer the client, and send them the Stripe payment link.");
   lines.push(`Admin: ${input.adminUrl}`);
   return {

@@ -113,7 +113,7 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
                 {status === "expired" ? "Login is refused until you extend it." : `Locks on ${dateTime.format(site.expiresAt)}`}
               </p>
               <div className="stack" style={{ marginTop: "1rem" }}>
-                <form action={extend.bind(null, slug)}><SubmitButton className="secondary" pendingLabel="Extending…">Extend by 14 days</SubmitButton></form>
+                <form action={extend.bind(null, slug)}><SubmitButton className="secondary" pendingLabel="Extending…">Extend by {PREVIEW_DAYS} days</SubmitButton></form>
                 <ConfirmButton
                   action={disable.bind(null, slug)}
                   label="Disable preview"

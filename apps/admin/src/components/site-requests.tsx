@@ -4,7 +4,6 @@ import { KIND_LABEL } from "./request-list";
 import type { SiteRequest } from "@/lib/types";
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
-const dateOnly = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
 
 /** Full requests of one site, with "mark handled", and the manual checklist for a delete request. */
 export function SiteRequests({ slug, requests, deleteBy }: { slug: string; requests: SiteRequest[]; deleteBy: (r: SiteRequest) => Date }) {
@@ -27,7 +26,7 @@ export function SiteRequests({ slug, requests, deleteBy }: { slug: string; reque
 
           {r.kind === "delete" && r.status === "open" && (
             <div className="confirm-box">
-              <p><strong>Keep the site until {dateOnly.format(deleteBy(r))}</strong>, then remove everything by hand:</p>
+              <p><strong>Access is already revoked. Remove everything by hand by {dateTime.format(deleteBy(r))}:</strong></p>
               <ol className="checklist">
                 <li>Run <code>spletne teardown {slug} --yes</code> (deletes the Vercel project and the site folder, blanks the client&apos;s name and email, drops content and requests).</li>
                 <li>Check the git history for the client&apos;s logo and photos under <code>sites/{slug}</code>.</li>

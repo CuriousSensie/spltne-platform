@@ -44,13 +44,14 @@ describe("request notifications", () => {
     expect(JSON.parse(init.body as string)).toMatchObject({ reply_to: "client@acme.si" });
   });
 
-  it("describes a delete request with the keep-until date, and a reservation with the next step", () => {
+  it("describes a delete request with the delete-by time, and a reservation with the next step", () => {
     const base = { businessName: "Acme", host: "acme.spletne.com", adminUrl: "https://app.spletne.com/sites/acme", contactEmail: "o@acme.si", name: "Ana", phone: "", message: "Not for us" };
     const del = requestEmail({ ...base, kind: "delete", deleteByIso: "2026-11-27T10:00:00.000Z" });
     expect(del.subject).toBe("Delete request: Acme");
     expect(del.text).toContain("DELETE");
     expect(del.text).toContain("Not for us");
-    expect(del.text).toContain("2026-11-27");
+    expect(del.text).toContain("2026-11-27 10:00");
+    expect(del.text).toContain("already revoked");
     const res = requestEmail({ ...base, kind: "reserve", message: "" });
     expect(res.subject).toBe("Reservation: Acme");
     expect(res.text).toContain("Stripe payment link");
