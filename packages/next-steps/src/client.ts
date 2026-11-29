@@ -15,8 +15,6 @@ export interface PreviewStatus {
   /** ISO date when the preview locks. */
   expiresAt: string;
   openRequests: ("delete" | "reserve")[];
-  /** Length of a preview in days (absent on an older control plane). */
-  previewDays?: number;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -84,12 +82,11 @@ export async function postRequest(o: NextStepsOptions, input: unknown): Promise<
   }
 }
 
-/** The order form on our website, with this preview filled in. After sending, the client is taken to the first payment. */
-export function orderFormUrl(studioSite: string, host: string | null): string {
+/** Where the client sends changes, pictures and logo: the form on our website, with this preview filled in. */
+export function changesFormUrl(studioSite: string, host: string | null): string {
   const url = new URL(studioSite);
   if (host) url.searchParams.set("site", host);
   url.searchParams.set("ref", "preview");
-  url.searchParams.set("intent", "order");
   url.hash = "start";
   return url.toString();
 }

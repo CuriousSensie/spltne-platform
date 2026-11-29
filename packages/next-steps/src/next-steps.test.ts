@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { orderFormUrl, daysLeft, fetchPreviewStatus, postRequest, SubmitSchema, type NextStepsOptions } from "./client";
-import { afterDays, copy, daysBadge, FINAL_PAYMENT_EUR, FIRST_PAYMENT_EUR, TOTAL_EUR } from "./copy";
+import { changesFormUrl, daysLeft, fetchPreviewStatus, postRequest, SubmitSchema, type NextStepsOptions } from "./client";
+import { copy, daysBadge, daysPhrase } from "./copy";
 
 const opts = (fetchImpl: typeof fetch): NextStepsOptions => ({ baseUrl: "https://app.spletne.com/", slug: "acme", token: "tok", fetchImpl });
 const quiet = () => vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -20,20 +20,9 @@ describe("days", () => {
     expect(daysBadge(1)).toBe("še 1 dan");
     expect(daysBadge(2)).toBe("še 2 dni");
     expect(daysBadge(6)).toBe("še 6 dni");
-    expect(afterDays(1)).toBe("po 1 dnevu");
-    expect(afterDays(6)).toBe("po 6 dneh");
-    expect(copy.exit.body(6)).toContain("bomo po 6 dneh trajno izbrisali");
-    expect(copy.exit.body(null)).toContain("ob izteku");
-  });
-
-  it("keeps the amounts consistent in the texts", () => {
-    expect(TOTAL_EUR).toBe(FIRST_PAYMENT_EUR + FINAL_PAYMENT_EUR);
-    expect(copy.offer.steps[0]?.title).toContain("59 €");
-    expect(copy.offer.steps[1]?.title).toContain("200 €");
-    expect(copy.offer.total.value).toBe("259 €");
-    expect(copy.button).toContain("59 €");
-    expect(copy.exit.done.sl).toContain("24 urah");
-    expect(copy.exit.done.en).toContain("24 hours");
+    expect(daysPhrase(1)).toBe("še 1 dan");
+    expect(copy.delete.body(6)).toContain("velja še 6 dni");
+    expect(copy.delete.body(null)).toContain("časovno omejeno");
   });
 });
 
@@ -90,9 +79,9 @@ describe("postRequest", () => {
   });
 });
 
-describe("orderFormUrl", () => {
-  it("links to the order form on our site with this preview filled in", () => {
-    expect(orderFormUrl("https://spletne.com", "acme.spletne.com")).toBe("https://spletne.com/?site=acme.spletne.com&ref=preview&intent=order#start");
-    expect(orderFormUrl("https://spletne.com", null)).toBe("https://spletne.com/?ref=preview&intent=order#start");
+describe("changesFormUrl", () => {
+  it("links to the form on our site with this preview filled in", () => {
+    expect(changesFormUrl("https://spletne.com", "acme.spletne.com")).toBe("https://spletne.com/?site=acme.spletne.com&ref=preview#start");
+    expect(changesFormUrl("https://spletne.com", null)).toBe("https://spletne.com/?ref=preview#start");
   });
 });

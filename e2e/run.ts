@@ -276,9 +276,26 @@ async function main(): Promise<void> {
     const statusNoAuth = await fetch(`${ADMIN_URL}/api/sites/${SLUG}/status`);
     check("status API refuses a call without a token", statusNoAuth.status === 401, `${statusNoAuth.status}`);
 
-    const orderLink = await ns.getByRole("link", { name: /Naroči spremembe/ }).getAttribute("href");
-    check("the offer shows 59 € + 200 € = 259 € and the order button opens the form with this preview filled in", (await ns.innerText()).includes("259 €") && Boolean(orderLink?.includes(`site=${encodeURIComponent(SITE_HOST)}`) && orderLink.includes("ref=preview") && orderLink.includes("intent=order")), String(orderLink));
+    await ns.getByRole("button", { name: /Rezerviraj predogled/ }).click();
+    const resDialog = cp.locator("dialog[open]");
+    await resDialog.waitFor({ timeout: 10_000 });
+    await resDialog.getByRole("button", { name: "Pošlji rezervacijo" }).click();
+    check("reserve asks for a name before sending", await resDialog.getByText("Vpišite ime.").isVisible());
+    await resDialog.getByLabel("Ime in priimek").fill("Ana Novak");
+    await resDialog.getByLabel(/Vaše želje/).fill("Prosim večji logotip.");
+    await resDialog.getByRole("button", { name: "Pošlji rezervacijo" }).click();
+    await cp.locator("#naslednji-koraki").getByText("Rezervacijo smo prejeli").waitFor({ timeout: 20_000 });
+    const formLink = await cp.locator("#naslednji-koraki").getByRole("link", { name: /Odpri obrazec/ }).getAttribute("href");
+    check("reserve confirms and links to the changes form with this preview filled in", Boolean(formLink?.includes(`site=${encodeURIComponent(SITE_HOST)}`) && formLink.includes("ref=preview")), String(formLink));
 
+    await p.goto(`${ADMIN_URL}/`);
+    check("admin dashboard lists the reservation under Needs attention", await p.getByRole("heading", { name: "Needs attention" }).isVisible() && (await p.locator(".reqs .chip.req").allInnerTexts()).join(",") === "Reserve", (await p.locator(".reqs").allInnerTexts()).join("|"));
+    await p.goto(`${ADMIN_URL}/sites/${SLUG}`);
+    const resCard = p.locator("[aria-labelledby=requests-h]");
+    check("site page shows the name and the wishes", (await resCard.innerText()).includes("Ana Novak") && (await resCard.innerText()).includes("Prosim večji logotip."), await resCard.innerText());
+    await resCard.getByRole("button", { name: "Mark as handled" }).first().click();
+    await resCard.getByText("handled", { exact: true }).first().waitFor({ timeout: 15_000 });
+    check("a request can be marked as handled", (await resCard.getByRole("button", { name: "Mark as handled" }).count()) === 0);
     // the marketing site: wrong code, then the real code redirects to the preview host
     run("pnpm", ["exec", "next", "dev", "-p", String(MARKETING_PORT)], MARKETING_DIR, {
       CONTROL_PLANE_URL: ADMIN_URL, MARKETING_API_KEY: adminEnv.MARKETING_API_KEY as string,
@@ -336,18 +353,13 @@ async function main(): Promise<void> {
     // Delete: access ends at once, a notice stays until closed, and the request waits for the manual teardown
     await cp.goto(`http://${SITE_HOST}/`);
     const nsDel = cp.locator("#naslednji-koraki");
-    await nsDel.getByRole("button", { name: "Izbriši predogled zdaj" }).click();
+    await nsDel.getByRole("button", { name: "Izbriši spletno stran" }).click();
     const delDialog = cp.locator("dialog[open]");
     await delDialog.waitFor({ timeout: 10_000 });
     await delDialog.getByLabel(/Zakaj stran ni po vašem okusu/).fill("Preveč modra za nas.");
-    await delDialog.getByRole("button", { name: "Izbriši predogled" }).click();
-    const notice = cp.getByRole("status").filter({ hasText: "Vaša spletna stran je bila umaknjena" });
-    await notice.waitFor({ timeout: 20_000 });
-    check("deleting shows the notice in Slovenian and English", (await notice.innerText()).includes("Your website has been taken offline"));
-    await cp.waitForTimeout(2_000);
-    check("the notice stays until the client closes it", await notice.isVisible());
-    await notice.getByRole("button", { name: "Zapri" }).click();
-    check("the X closes the notice", !(await notice.isVisible()));
+    await delDialog.getByRole("button", { name: "Pošlji zahtevo za izbris" }).click();
+    await nsDel.getByText("Zahtevo za izbris smo prejeli").waitFor({ timeout: 20_000 });
+    check("delete request is confirmed in the block", true);
     let loggedOut = false;
     for (let i = 0; i < 15 && !loggedOut; i++) {
       await cp.goto(`http://${SITE_HOST}/`);
