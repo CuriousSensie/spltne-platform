@@ -36,9 +36,9 @@ function Arrow() {
 }
 
 /**
- * The closing section on every preview, under the footer, exactly one screen tall. Left: what this is and how long it is
- * there. Right: the two steps with their prices, then the one button and the total. Below, a hairline and a quiet way
- * out. Ours, not the client's design.
+ * The closing section on every preview, under the footer, exactly one screen tall. Left: what this is, how long it is
+ * there, and the one button. Right: the offer (two steps with their prices, the total, what is included). Below, a
+ * hairline and a quiet way out. Ours, not the client's design.
  */
 export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: NextStepsProps) {
   const status = await fetchPreviewStatus(options);
@@ -66,22 +66,26 @@ export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: N
                 <span className="spl-sr">{copy.badgeAria}: </span>{daysBadge(days)}
               </p>
             )}
+            <a className="spl-btn spl-btn--go" href={formUrl} target="_blank" rel="noreferrer">{copy.button}<Arrow /></a>
           </div>
 
           <div className="spl-right">
+            <p className="spl-label spl-label--quiet">{copy.offer.label}</p>
             <ol className="spl-steps">
-              {copy.steps.map((step) => (
+              {copy.offer.steps.map((step) => (
                 <li key={step.title}>
                   <div>
-                    <strong>{step.title} · <em>{step.price}</em></strong>
+                    <strong>{step.title}</strong>
                     <span>{step.text}</span>
                   </div>
                 </li>
               ))}
             </ol>
-            <div className="spl-primary">
-              <a className="spl-btn spl-btn--go" href={formUrl} target="_blank" rel="noreferrer">{copy.button}<Arrow /></a>
-              <p className="spl-total"><strong>{copy.total}</strong><span>{copy.included}</span></p>
+            <p className="spl-sum"><span>{copy.offer.total.label}</span><strong>{copy.offer.total.value}</strong></p>
+            <div className="spl-included">
+              <p className="spl-label spl-label--quiet">{copy.offer.includedLabel}</p>
+              <ul>{copy.offer.included.map((item) => <li key={item}>{item}</li>)}</ul>
+              <p className="spl-excluded">{copy.offer.excluded}</p>
             </div>
           </div>
         </div>

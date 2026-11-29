@@ -36,13 +36,33 @@ export const copy = {
   sectionAria: "Naslednji koraki za vaš predogled",
   badgeAria: "Preostali čas predogleda",
 
-  // ---- The offer: two payments, what happens for each ----
-  steps: [
-    { title: "Pošljete želje", price: `${FIRST_PAYMENT_EUR} €`, text: "V dveh delovnih dneh prejmete dopolnjen predogled." },
-    { title: "Stran zaživi", price: `${FINAL_PAYMENT_EUR} €`, text: "Po potrditvi jo v treh delovnih dneh namestimo na vašo domeno." },
-  ],
-  total: `Skupaj ${TOTAL_EUR} €`,
-  included: "Do 6 sklopov, vse naprave, kontakt, družbena omrežja, SEO, pravne strani, namestitev. Domena in gostovanje nista vključena.",
+  // ---- The offer (right column): two payments, the total, what is included ----
+  offer: {
+    label: "Ponudba",
+    steps: [
+      {
+        title: `Po vaših željah · ${FIRST_PAYMENT_EUR} €`,
+        text: "Pošljite nam fotografije, besedila, logotip in želene spremembe. Stran prilagodimo vašemu podjetju in ponudbi. Dopolnjen predogled prejmete v dveh delovnih dneh.",
+      },
+      {
+        title: `Vaša stran zaživi · še ${FINAL_PAYMENT_EUR} €`,
+        text: "Ko potrdite končno podobo, jo v treh delovnih dneh namestimo na vašo domeno.",
+      },
+    ],
+    total: { label: "Skupaj", value: `${TOTAL_EUR} €` },
+    includedLabel: "Vključeno:",
+    included: [
+      "Do 6 vsebinskih sklopov",
+      "Prilagoditev vsem napravam",
+      "Kontaktni obrazec ali gumb za klic",
+      "Povezave do družbenih omrežij",
+      "Osnovni SEO",
+      "Pravne strani",
+      "Namestitev",
+    ],
+    excluded: "Domena in gostovanje nista vključena.",
+  },
+  /** The one action (left column, under the intro): opens the order form on spletne.com. */
   button: `Naroči spremembe · ${FIRST_PAYMENT_EUR} €`,
 
   // ---- The quiet way out ----

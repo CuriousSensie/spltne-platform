@@ -28,9 +28,9 @@ describe("days", () => {
 
   it("keeps the amounts consistent in the texts", () => {
     expect(TOTAL_EUR).toBe(FIRST_PAYMENT_EUR + FINAL_PAYMENT_EUR);
-    expect(copy.steps[0]?.price).toBe("59 €");
-    expect(copy.steps[1]?.price).toBe("200 €");
-    expect(copy.total).toBe("Skupaj 259 €");
+    expect(copy.offer.steps[0]?.title).toContain("59 €");
+    expect(copy.offer.steps[1]?.title).toContain("200 €");
+    expect(copy.offer.total.value).toBe("259 €");
     expect(copy.button).toContain("59 €");
     expect(copy.exit.done.sl).toContain("24 urah");
     expect(copy.exit.done.en).toContain("24 hours");

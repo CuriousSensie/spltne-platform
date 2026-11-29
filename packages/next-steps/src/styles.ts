@@ -41,14 +41,21 @@ html:has(.spl-dialog[open]) { overflow: hidden; }
 .spl-next .spl-badge[data-warn="true"] .spl-dot { background: var(--coral); box-shadow: 0 0 0 4px rgb(255 138 122 / .2); }
 .spl-next .spl-lead { margin: 0; max-width: 40ch; font-size: clamp(1rem, min(1.4vw, 2.6svh), 1.2rem); line-height: 1.5; color: rgb(238 243 246 / .7); }
 .spl-next .spl-steps { display: grid; margin: 0; padding: 0; list-style: none; counter-reset: spl; border-top: 1px solid rgb(238 243 246 / .12); }
-.spl-next .spl-steps li { display: grid; grid-template-columns: 2.5rem 1fr; gap: .75rem; margin: 0; padding: clamp(.9rem, 2.4svh, 1.5rem) 0; counter-increment: spl; border-bottom: 1px solid rgb(238 243 246 / .12); }
+.spl-next .spl-steps li { display: grid; grid-template-columns: 2.5rem 1fr; gap: .75rem; margin: 0; padding: clamp(.65rem, 1.9svh, 1.25rem) 0; counter-increment: spl; border-bottom: 1px solid rgb(238 243 246 / .12); }
 .spl-next .spl-steps li::before { content: counter(spl, decimal-leading-zero); padding-top: .35rem; font-size: 11px; font-weight: 500; letter-spacing: .12em; color: rgb(238 243 246 / .4); font-variant-numeric: tabular-nums; }
-.spl-next .spl-steps strong { display: block; font-size: clamp(1.2rem, min(1.9vw, 3.2svh), 1.6rem); font-weight: 300; line-height: 1.2; letter-spacing: -.025em; color: var(--foam); }
+.spl-next .spl-steps strong { display: block; font-size: clamp(1.15rem, min(1.7vw, 3svh), 1.5rem); font-weight: 300; line-height: 1.2; letter-spacing: -.025em; color: var(--foam); }
 .spl-next .spl-steps strong em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -.01em; }
 .spl-next .spl-steps span { display: block; max-width: 52ch; margin-top: .35rem; font-size: 15px; line-height: 1.45; color: rgb(238 243 246 / .58); }
-.spl-next .spl-primary { display: grid; gap: 1rem; justify-items: start; }
-.spl-next .spl-total { display: grid; gap: .25rem; margin: 0; max-width: 46ch; font-size: 14px; line-height: 1.5; color: rgb(238 243 246 / .55); }
-.spl-next .spl-total strong { font-size: 1.2rem; font-weight: 300; letter-spacing: -.02em; color: var(--foam); }
+.spl-next .spl-left .spl-btn { margin-top: clamp(.25rem, 1.2svh, .75rem); }
+/* The offer: total on its own row, then what is included in two columns */
+.spl-next .spl-sum { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; padding: clamp(.2rem, 1svh, .6rem) 0 0 3.25rem; }
+.spl-next .spl-sum span { font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--mist); }
+.spl-next .spl-sum strong { font-size: clamp(1.7rem, min(2.6vw, 5svh), 2.4rem); font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--foam); }
+.spl-next .spl-included { display: grid; gap: clamp(.5rem, 1.4svh, .9rem); margin-top: clamp(.2rem, 1svh, .6rem); }
+.spl-next .spl-included ul { display: grid; gap: .45rem 1.5rem; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.spl-next .spl-included li { display: flex; gap: .6rem; margin: 0; padding: 0; font-size: 14px; line-height: 1.35; color: rgb(238 243 246 / .8); }
+.spl-next .spl-included li::before { content: ""; flex: none; width: .4rem; height: .4rem; margin-top: .5em; border-radius: 50%; background: var(--mint); }
+.spl-next .spl-excluded { margin: 0; font-size: 13px; color: rgb(238 243 246 / .55); }
 /* The quiet way out: a hairline, the access note, and a coral outlined pill */
 .spl-next .spl-exit { display: grid; gap: 1.25rem; padding-top: 1.75rem; border-top: 1px solid rgb(238 243 246 / .12); }
 @media (min-width: 900px) { .spl-next .spl-exit { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 3rem; } .spl-next .spl-exit-action { justify-items: end; } }
@@ -118,6 +125,12 @@ html:has(.spl-dialog[open]) { overflow: hidden; }
 .spl-next .spl-toast-x:hover { background: rgb(238 243 246 / .2); }
 .spl-next .spl-toast-x svg { width: 1rem; height: 1rem; }
 
+/* Shorter laptop windows: tighter, then the lists yield */
+@media (min-width: 1024px) and (max-height: 820px) { .spl-next .spl-steps span { font-size: 14px; line-height: 1.4; } .spl-next .spl-included li { font-size: 13px; } }
+@media (min-width: 1024px) and (max-height: 740px) { .spl-next .spl-steps span { display: none; } }
+@media (min-width: 1024px) and (max-width: 1180px) and (max-height: 800px) { .spl-next .spl-steps span { display: none; } }
+@media (min-width: 1024px) and (max-height: 640px) { .spl-next .spl-included ul { display: none; } }
+
 /* Phones: the same screen-tall block, a little smaller so everything still fits */
 @media (max-width: 1023px) {
   .spl-next .spl-main { gap: clamp(1.25rem, 3svh, 2rem); }
@@ -130,7 +143,8 @@ html:has(.spl-dialog[open]) { overflow: hidden; }
   .spl-next .spl-btn--go { min-height: 3.1rem; }
 }
 /* On a phone the included list and the contact line yield first, then the step descriptions and the exit sentence. */
-@media (max-width: 1023px) and (max-height: 940px) { .spl-next .spl-total span, .spl-next .spl-foot { display: none; } }
-@media (max-width: 1023px) and (max-height: 720px) { .spl-next .spl-total span, .spl-next .spl-exit-text, .spl-next .spl-steps span { display: none; } .spl-next { padding-top: 1.25rem; } }
+@media (max-width: 1023px) { .spl-next .spl-included, .spl-next .spl-foot { display: none; } }
+@media (max-width: 1023px) and (max-height: 1100px) { .spl-next .spl-steps span { display: none; } }
+@media (max-width: 1023px) and (max-height: 860px) { .spl-next .spl-exit-text { display: none; } .spl-next { padding-top: 1.25rem; } }
 @media print { .spl-next { display: none; } }
 `;
