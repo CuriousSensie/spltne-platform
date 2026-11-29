@@ -9,7 +9,7 @@ import { validateAgainstSchema } from "@/lib/content-validate";
 import { notifySite } from "@/lib/revalidate";
 import { getDeps, requireEnv } from "@/lib/runtime";
 import {
-  InvalidPasswordError, LOCKOUT, PasswordInUseError, disableSite, extendSite, markRequestHandled, publish, readClientPassword, rotatePassword, saveDraft,
+  InvalidPasswordError, LOCKOUT, PasswordInUseError, disableSite, extendSite, parseExtendDays, markRequestHandled, publish, readClientPassword, rotatePassword, saveDraft,
 } from "@/lib/services";
 
 export type FormState = { ok: boolean; message?: string; email?: string };
@@ -57,9 +57,10 @@ export async function logout(): Promise<void> {
   redirect("/login");
 }
 
-export async function extend(slug: string): Promise<void> {
+/** Adds the typed number of days (a preview that had ended starts fresh from now). */
+export async function extend(slug: string, formData: FormData): Promise<void> {
   await requireAdmin();
-  await extendSite(await getDeps(), slug);
+  await extendSite(await getDeps(), slug, parseExtendDays(formData.get("days")));
   revalidatePath(`/sites/${slug}`);
 }
 

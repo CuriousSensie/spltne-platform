@@ -249,15 +249,62 @@ export async function readClientPassword(deps: Deps, slug: string): Promise<stri
   return plain;
 }
 
+/** Most days an admin can add (or start with) in one go. */
+export const EXTEND_DAYS_MAX = 365;
+
+/** An admin-typed number of days: a whole number from 1 to EXTEND_DAYS_MAX. Throws a readable error otherwise. */
+export function parseExtendDays(raw: unknown): number {
+  const text = typeof raw === "string" ? raw.trim() : "";
+  const days = /^\d{1,4}$/.test(text) ? Number(text) : NaN;
+  if (!Number.isInteger(days) || days < 1 || days > EXTEND_DAYS_MAX) {
+    throw new Error(`Enter a whole number of days from 1 to ${EXTEND_DAYS_MAX}.`);
+  }
+  return days;
+}
+
+/**
+ * Adds `days` (default: a full preview) to a running preview, counted from its current expiry.
+ * A preview that has ended (it ran out, an admin disabled it, or the client deleted it) is switched back on and starts
+ * fresh: `days` from now, never "what was left + days". Re-enabling after a client's delete also restores the
+ * spletne.com code the delete invalidated and closes the open delete request, so the block no longer shows the notice.
+ */
 export async function extendSite(deps: Deps, slug: string, days = PREVIEW_DAYS): Promise<Date> {
+  if (!Number.isInteger(days) || days < 1 || days > EXTEND_DAYS_MAX) {
+    throw new Error(`Days must be a whole number from 1 to ${EXTEND_DAYS_MAX}.`);
+  }
   const site = await deps.store.getSiteBySlug(slug);
   if (!site || site.status === "deleted") throw new Error(`Unknown site: ${slug}`);
   const now = nowOf(deps);
-  // Extending counts from now (or the current expiry if still running).
-  const base = site.expiresAt > now ? site.expiresAt : now;
+  const ended = site.status === "expired" || site.expiresAt <= now;
+  const base = ended ? now : site.expiresAt;
   const expiresAt = new Date(base.getTime() + days * DAY_MS);
-  await deps.store.updateSite(slug, { expiresAt, status: "live" });
+
+  let codeHash: string | undefined;
+  if (ended && site.codeHash.startsWith("revoked-")) codeHash = await restoredCodeHash(deps, site);
+
+  await deps.store.updateSite(slug, { expiresAt, status: "live", ...(codeHash ? { codeHash } : {}) });
+  if (ended) {
+    for (const request of await deps.store.listRequests({ slug, status: "open" })) {
+      if (request.kind === "delete") await markRequestHandled(deps, request.id, "admin (preview re-enabled)");
+    }
+  }
   return expiresAt;
+}
+
+/** The code a deleted-by-client preview had, rebuilt from its stored password; undefined (logged) when that is not possible. */
+async function restoredCodeHash(deps: Deps, site: SiteRecord): Promise<string | undefined> {
+  const password = site.passwordCipher ? openSecret(site.passwordCipher, deps.codePepper) : null;
+  if (password === null || !CODE_PATTERN.test(normalizeCode(password))) {
+    console.error("[admin] re-enabled a revoked preview, but its code cannot be restored: set a new password in the admin", { slug: site.slug });
+    return undefined;
+  }
+  const codeHash = hashCode(password, deps.codePepper);
+  const owner = await deps.store.getSiteByCodeHash(codeHash);
+  if (owner && owner.slug !== site.slug) {
+    console.error("[admin] re-enabled a revoked preview, but its code is now used by another preview: set a new password in the admin", { slug: site.slug });
+    return undefined;
+  }
+  return codeHash;
 }
 
 // ---------- lifecycle (manual: extend / disable / teardown) ----------

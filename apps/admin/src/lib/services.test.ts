@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createMemoryStore } from "./memory-store";
 import {
   CODE_GLOBAL_LOCKOUT, CODE_LOCKOUT, DELETE_WITHIN_HOURS, InvalidPasswordError, LOCKOUT, PREVIEW_DAYS, PasswordInUseError, TICKET_TTL_MS, redeemTicket, REQUEST_LIMIT, cleanText, createRequest,
-  createSite, extendSite, getPreviewStatus, markDeleted, markRequestHandled, publish, syncCodesFromPasswords,
+  createSite, extendSite, parseExtendDays, EXTEND_DAYS_MAX, disableSite, getPreviewStatus, markDeleted, markRequestHandled, publish, syncCodesFromPasswords,
   readClientPassword, readPublished, resolvePreviewCode, rotatePassword, saveDraft, setSchema, effectiveStatus,
   verifySitePassword, type Deps,
 } from "./services";
@@ -235,6 +235,31 @@ describe("lifecycle", () => {
     const revived = (await deps.store.getSiteBySlug("acme"))!;
     expect(effectiveStatus(revived, clock)).toBe("live");
     expect(revived.expiresAt.getTime()).toBe(clock.getTime() + PREVIEW_DAYS * DAY);
+  });
+
+  it("extends a running preview from its current expiry by the number of days given", async () => {
+    await make();
+    const before = (await deps.store.getSiteBySlug("acme"))!.expiresAt;
+    const out = await extendSite(deps, "acme", 10);
+    expect(out.getTime()).toBe(before.getTime() + 10 * DAY);
+  });
+
+  it("re-enabling a disabled or run-out preview starts fresh from now, not from what was left", async () => {
+    await make();
+    await disableSite(deps, "acme"); // expiry is still days away
+    const out = await extendSite(deps, "acme");
+    expect(out.getTime()).toBe(clock.getTime() + PREVIEW_DAYS * DAY);
+    expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("live");
+
+    clock = new Date(clock.getTime() + (PREVIEW_DAYS + 20) * DAY); // ran out long ago
+    const again = await extendSite(deps, "acme", 3);
+    expect(again.getTime()).toBe(clock.getTime() + 3 * DAY);
+  });
+
+  it("validates the number of days an admin types", () => {
+    expect(parseExtendDays("6")).toBe(6);
+    expect(parseExtendDays(" 30 ")).toBe(30);
+    for (const bad of ["", "0", "-2", "1.5", "abc", String(EXTEND_DAYS_MAX + 1), null, 7]) expect(() => parseExtendDays(bad)).toThrow();
   });
 
   it("teardown marks the site deleted and drops its content", async () => {

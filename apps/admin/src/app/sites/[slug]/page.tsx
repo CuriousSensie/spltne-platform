@@ -12,7 +12,7 @@ import { Topbar } from "@/components/topbar";
 import { requireAdmin } from "@/lib/admin-session";
 import { deleteByDate } from "@/lib/requests";
 import { getDeps } from "@/lib/runtime";
-import { PREVIEW_DAYS, effectiveStatus } from "@/lib/services";
+import { EXTEND_DAYS_MAX, PREVIEW_DAYS, effectiveStatus } from "@/lib/services";
 
 export const dynamic = "force-dynamic";
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
@@ -53,15 +53,6 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
 
         <div className="grid-2">
           <div className="stack-lg">
-            {requests.length > 0 && (
-              <section className="card" aria-labelledby="requests-h" data-attention={openRequests.length > 0}>
-                <header className="card-head">
-                  <h2 id="requests-h">Client requests{openRequests.length > 0 && <> <span className="chip req" data-k="delete">{openRequests.length} open</span></>}</h2>
-                  <p className="mut">What the client sent from the &ldquo;next steps&rdquo; block at the bottom of their preview.</p>
-                </header>
-                <SiteRequests slug={slug} requests={requests} deleteBy={(r) => deleteByDate(r.createdAt)} />
-              </section>
-            )}
             <section className="card" aria-labelledby="access-h">
               <header className="card-head">
                 <h2 id="access-h">Client access</h2>
@@ -75,6 +66,15 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
                 setAt={site.passwordSetAt ? dateTime.format(site.passwordSetAt) : null}
               />
             </section>
+            {requests.length > 0 && (
+              <section className="card" aria-labelledby="requests-h" data-attention={openRequests.length > 0}>
+                <header className="card-head">
+                  <h2 id="requests-h">Client requests{openRequests.length > 0 && <> <span className="chip req" data-k="delete">{openRequests.length} open</span></>}</h2>
+                  <p className="mut">What the client sent from the &ldquo;next steps&rdquo; block at the bottom of their preview.</p>
+                </header>
+                <SiteRequests slug={slug} requests={requests} deleteBy={(r) => deleteByDate(r.createdAt)} />
+              </section>
+            )}
 
             <section className="card" aria-labelledby="content-h">
               <header className="card-head">
@@ -113,11 +113,17 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
                 {status === "expired" ? "Login is refused until you extend it." : `Locks on ${dateTime.format(site.expiresAt)}`}
               </p>
               <div className="stack" style={{ marginTop: "1rem" }}>
-                <form action={extend.bind(null, slug)}><SubmitButton className="secondary" pendingLabel="Extending…">Extend by {PREVIEW_DAYS} days</SubmitButton></form>
+                <form action={extend.bind(null, slug)} className="stack">
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="extend-days">{status === "expired" ? "Re-enable for (days from now)" : "Extend by (days)"}</label>
+                    <input id="extend-days" name="days" type="number" inputMode="numeric" min={1} max={EXTEND_DAYS_MAX} step={1} defaultValue={PREVIEW_DAYS} required />
+                  </div>
+                  <SubmitButton className="secondary" pendingLabel="Saving…">{status === "expired" ? "Re-enable" : "Extend"}</SubmitButton>
+                </form>
                 <ConfirmButton
                   action={disable.bind(null, slug)}
                   label="Disable preview"
-                  warning="The client is locked out right away. You can bring it back with Extend."
+                  warning="The client is locked out right away. You can bring it back with Re-enable, which starts a fresh period."
                   confirmLabel="Disable"
                   pendingLabel="Disabling…"
                 />

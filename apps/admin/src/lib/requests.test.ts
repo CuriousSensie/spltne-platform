@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryStore } from "./memory-store";
 import { submitClientRequest } from "./requests";
-import { createSite, redeemTicket, resolvePreviewCode, verifySitePassword, type Deps } from "./services";
+import { PREVIEW_DAYS, createSite, extendSite, redeemTicket, resolvePreviewCode, verifySitePassword, type Deps } from "./services";
 
 let deps: Deps;
 beforeEach(() => {
@@ -44,6 +44,17 @@ describe("submitClientRequest", () => {
     expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("expired");
     expect(await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "delete" })).toEqual({ ok: true, duplicate: true });
     expect(await redeemTicket(deps, { token: site.apiToken, host: site.site.host, ticket: "x" })).toEqual({ ok: false, reason: "expired" });
+  });
+
+  it("re-enabling after a client's delete restores the code, starts a fresh period and closes the delete request", async () => {
+    const site = await acme();
+    await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "delete" });
+    expect(await resolvePreviewCode(deps, { code: site.password, ip: "1.1.1.1" })).toEqual({ found: false });
+    const out = await extendSite(deps, "acme");
+    expect(out.getTime() - Date.now()).toBeGreaterThan((PREVIEW_DAYS - 0.01) * 24 * 60 * 60 * 1000);
+    expect(await resolvePreviewCode(deps, { code: site.password, ip: "1.1.1.1" })).toMatchObject({ found: true, host: site.site.host });
+    expect(await verifySitePassword(deps, { token: site.apiToken, host: site.site.host, password: site.password, ip: "1.1.1.1" })).toMatchObject({ ok: true });
+    expect(await deps.store.listRequests({ slug: "acme", status: "open" })).toEqual([]);
   });
 
   it("a reservation does not touch access", async () => {

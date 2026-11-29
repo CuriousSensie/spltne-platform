@@ -45,7 +45,7 @@ A preview has a single client code: its 6-character password. Typing it in the b
 A client's Delete / Reserve click is stored in the admin (home page "Needs attention", and on the site's page) and mailed to `NOTIFY_EMAIL` via Resend. Delete revokes access at once (password, code, open sessions); within 24 h run `spletne teardown <slug> --yes` (also blanks the client's name and email and drops their requests; remove the client's assets from git history and the request emails from the inbox by hand). Orders come through the spletne.com form and end at the 59 € Stripe payment link.
 
 ## Lifecycle (manual)
-A preview locks itself at its expiry date (login is refused, sessions end), no job needed. The partner extends or disables it in the admin. To remove a site for good: `spletne teardown <slug> --yes` (deletes the Vercel project, marks it deleted, removes the folder).
+A preview locks itself at its expiry date (login is refused, sessions end), no job needed. The partner extends it by any number of days (1-365) or disables it in the admin; a preview that had ended (ran out, disabled, or deleted by the client) is re-enabled for the typed number of days from now, never "what was left + days". To remove a site for good: `spletne teardown <slug> --yes` (deletes the Vercel project, marks it deleted, removes the folder).
 
 ## Deploying
 DNS stays at Spaceship (no nameserver move, so email records are untouched):
