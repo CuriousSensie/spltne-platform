@@ -1,6 +1,6 @@
 import { copy, daysBadge, STUDIO_EMAIL, STUDIO_SITE } from "./copy";
 import { changesFormUrl, daysLeft, fetchPreviewStatus, type NextStepsOptions } from "./client";
-import { DeleteAction, ReserveAction, type SubmitAction } from "./Dialogs";
+import { DeleteAction, OrderAction, type SubmitAction } from "./Dialogs";
 import { FONT_VARIABLES } from "./fonts";
 import { Shader } from "./Shader";
 import { OCEAN, STREAKS } from "./shader-source";
@@ -45,7 +45,7 @@ export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: N
             <p className="spl-label"><Lock />{copy.label}</p>
             <h2 className="spl-h2" id="spl-next-h">
               {copy.title.before}
-              <em>{copy.title.em}</em>
+              {"em" in copy.title && <em>{String(copy.title.em)}</em>}
             </h2>
             {days !== null && (
               <p className="spl-badge" data-warn={days <= 3}>
@@ -71,7 +71,7 @@ export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: N
               </ol>
             </div>
             <div className="spl-primary">
-              <ReserveAction submit={submit} alreadySent={open.has("reserve")} formUrl={formUrl} />
+              <OrderAction submit={submit} alreadySent={open.has("reserve")} formUrl={formUrl} email={status?.contactEmail ?? ""} />
               <p className="spl-more">
                 {copy.common.more.text}
                 <a href={studioSite} target="_blank" rel="noreferrer">{copy.common.more.link}<span aria-hidden="true"> ↗</span></a>

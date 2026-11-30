@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkFiles, safeFileName } from "./files";
 
 export interface NextStepsOptions {
   /** e.g. https://app.spletne.com */
@@ -15,6 +16,8 @@ export interface PreviewStatus {
   /** ISO date when the preview locks. */
   expiresAt: string;
   openRequests: ("delete" | "reserve")[];
+  /** The email we have for the client: prefills the order form. Absent from older control planes. */
+  contactEmail?: string;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,30 +47,76 @@ export async function fetchPreviewStatus(o: NextStepsOptions): Promise<PreviewSt
   }
 }
 
-/** What the browser may send. Server actions are public endpoints, so this is validated again on the server. */
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const ORDER_MAX = { name: 120, email: 254, phone: 40, message: 1000 } as const;
+
+/** What the browser may send as JSON (Delete). Server actions are public endpoints, so this is validated again on the server. */
 export const SubmitSchema = z.object({
   kind: z.enum(["delete", "reserve"]),
-  message: z.string().max(1000).optional(),
-  name: z.string().max(120).optional(),
-  phone: z.string().max(40).optional(),
+  message: z.string().max(ORDER_MAX.message).optional(),
+  name: z.string().max(ORDER_MAX.name).optional(),
+  phone: z.string().max(ORDER_MAX.phone).optional(),
 });
 export type SubmitInput = z.input<typeof SubmitSchema>;
+
+/** The order form ("Oblikovanje strani") as the browser sends it: fields plus attachments. */
+export const OrderFieldsSchema = z.object({
+  name: z.string().trim().min(1).max(ORDER_MAX.name),
+  email: z.string().trim().max(ORDER_MAX.email).regex(EMAIL_RE),
+  phone: z.string().trim().max(ORDER_MAX.phone),
+  message: z.string().trim().max(ORDER_MAX.message),
+});
+
+/** Delete sends an object; the order form sends FormData (it carries files). */
+export type SubmitPayload = SubmitInput | FormData;
 
 export type SubmitResult =
   | { ok: true; duplicate: boolean }
   | { ok: false; reason: "invalid" | "limited" | "failed" };
 
-/** Sends a Delete / Reserve request to the control plane. Never throws; the dialog shows `reason`. */
+/**
+ * Validates the order form and rebuilds it with only the known fields and safe file names, ready to forward.
+ * Null when anything is off (the browser checked the same rules, so this only trips on a forged request).
+ */
+export function buildOrderForm(form: FormData): FormData | null {
+  const text = (key: string) => {
+    const v = form.get(key);
+    return typeof v === "string" ? v : "";
+  };
+  const fields = OrderFieldsSchema.safeParse({ name: text("name"), email: text("email"), phone: text("phone"), message: text("message") });
+  if (!fields.success) return null;
+  const files = form.getAll("files").filter((f): f is File => typeof f !== "string" && f.size > 0);
+  if (checkFiles(files)) return null;
+
+  const out = new FormData();
+  out.set("kind", "reserve");
+  for (const [key, value] of Object.entries(fields.data)) out.set(key, value);
+  for (const f of files) out.append("files", f, safeFileName(f.name));
+  return out;
+}
+
+/** Sends a Delete (JSON) or order (multipart, with files) request to the control plane. Never throws; the dialog shows `reason`. */
 export async function postRequest(o: NextStepsOptions, input: unknown): Promise<SubmitResult> {
-  const parsed = SubmitSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, reason: "invalid" };
+  let payload: string | FormData;
+  const headers: Record<string, string> = auth(o);
+  if (input instanceof FormData) {
+    const form = buildOrderForm(input);
+    if (!form) return { ok: false, reason: "invalid" };
+    payload = form; // fetch sets the multipart Content-Type with its boundary
+  } else {
+    const parsed = SubmitSchema.safeParse(input);
+    if (!parsed.success) return { ok: false, reason: "invalid" };
+    payload = JSON.stringify(parsed.data);
+    headers["Content-Type"] = "application/json";
+  }
   try {
     const res = await (o.fetchImpl ?? fetch)(`${base(o)}/requests`, {
       method: "POST",
-      headers: { ...auth(o), "Content-Type": "application/json" },
-      body: JSON.stringify(parsed.data),
+      headers,
+      body: payload,
       cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
+      // Attachments can take a moment to mail on the other side.
+      signal: AbortSignal.timeout(payload instanceof FormData ? 30_000 : 10_000),
     });
     if (res.status === 429) return { ok: false, reason: "limited" };
     if (!res.ok) {

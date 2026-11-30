@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { changesFormUrl, daysLeft, fetchPreviewStatus, postRequest, SubmitSchema, type NextStepsOptions } from "./client";
 import { copy, daysBadge, daysPhrase } from "./copy";
+import { checkFiles, contentMatchesType, MAX_TOTAL_BYTES, safeFileName } from "./files";
 
 const opts = (fetchImpl: typeof fetch): NextStepsOptions => ({ baseUrl: "https://app.spletne.com/", slug: "acme", token: "tok", fetchImpl });
 const quiet = () => vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -83,5 +84,55 @@ describe("changesFormUrl", () => {
   it("links to the form on our site with this preview filled in", () => {
     expect(changesFormUrl("https://spletne.com", "acme.spletne.com")).toBe("https://spletne.com/?site=acme.spletne.com&ref=preview#start");
     expect(changesFormUrl("https://spletne.com", null)).toBe("https://spletne.com/?ref=preview#start");
+  });
+});
+
+const order = (extra: Record<string, string> = {}, files: File[] = []) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries({ name: "Ana", email: "ana@acme.si", phone: "", message: "Več modre", ...extra })) f.set(k, v);
+  for (const file of files) f.append("files", file);
+  return f;
+};
+
+describe("order form", () => {
+  it("forwards a valid form as multipart with only the known fields", async () => {
+    const f = vi.fn(async () => Response.json({ ok: true, duplicate: false }, { status: 201 }));
+    const logo = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "lo<go>.png", { type: "image/png" });
+    const out = await postRequest(opts(f as unknown as typeof fetch), order({ token: "evil" }, [logo]));
+    expect(out).toEqual({ ok: true, duplicate: false });
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    const sent = init.body as FormData;
+    expect(sent.get("kind")).toBe("reserve");
+    expect(sent.get("token")).toBeNull();
+    expect((sent.get("files") as File).name).toBe("lo_go_.png");
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+  });
+
+  it("refuses a missing name, a bad email or a broken file rule without calling out", async () => {
+    const f = vi.fn();
+    const exe = new File(["MZ"], "virus.exe", { type: "application/x-msdownload" });
+    for (const bad of [order({ name: " " }), order({ email: "nope" }), order({}, [exe])]) {
+      expect(await postRequest(opts(f as unknown as typeof fetch), bad)).toEqual({ ok: false, reason: "invalid" });
+    }
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("checks count, type and total size, and sniffs content", () => {
+    const img = (size: number) => ({ name: "a.jpg", type: "image/jpeg", size });
+    expect(checkFiles([img(10)])).toBeNull();
+    expect(checkFiles(Array.from({ length: 6 }, () => img(10)))).toBe("count");
+    expect(checkFiles([{ name: "a.exe", type: "", size: 1 }])).toBe("type");
+    expect(checkFiles([{ name: "a.png", type: "image/jpeg", size: 1 }])).toBe("type");
+    expect(checkFiles([img(MAX_TOTAL_BYTES), img(1)])).toBe("total");
+    expect(contentMatchesType(new Uint8Array([0x25, 0x50, 0x44, 0x46]), "application/pdf", "a.pdf")).toBe(true);
+    expect(contentMatchesType(new Uint8Array([0x4d, 0x5a]), "image/png", "a.png")).toBe(false);
+    expect(contentMatchesType(new TextEncoder().encode("<?xml?><svg xmlns>"), "image/svg+xml", "a.svg")).toBe(true);
+    expect(safeFileName("../../etc")).toBe("_.._etc");
+  });
+
+  it("keeps the partner's prices consistent", () => {
+    expect(copy.reserve.steps[0]?.title).toContain("59 €");
+    expect(copy.reserve.steps[1]?.title).toContain("200 €");
+    expect(copy.delete.sent).toContain("24 ur");
   });
 });

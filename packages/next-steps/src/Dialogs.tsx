@@ -1,7 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type DragEvent, type FormEvent } from "react";
+import { EMAIL_RE, ORDER_MAX, type SubmitPayload, type SubmitResult } from "./client";
 import { copy } from "./copy";
+import { ACCEPT, checkFiles, type FileProblem } from "./files";
+import { shrinkImage } from "./shrink";
+
+export type SubmitAction = (input: SubmitPayload) => Promise<SubmitResult>;
 
 function Arrow() {
   return (
@@ -12,14 +17,18 @@ function Arrow() {
     </span>
   );
 }
-import type { SubmitInput, SubmitResult } from "./client";
-
-export type SubmitAction = (input: SubmitInput) => Promise<SubmitResult>;
-
-const MAX_MESSAGE = 1000;
 
 const errorText = (r: Extract<SubmitResult, { ok: false }>): string =>
   r.reason === "limited" ? copy.common.errors.limited : copy.common.errors.generic;
+
+const FILE_ERRORS: Record<FileProblem, string> = {
+  count: copy.common.errors.filesCount,
+  total: copy.common.errors.filesTotal,
+  type: copy.common.errors.filesType,
+};
+
+const formatSize = (bytes: number): string =>
+  bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(bytes / 1000))} kB`;
 
 /** A native modal <dialog>: focus is trapped, Escape closes it, and focus returns to the button that opened it. */
 function useDialog() {
@@ -36,15 +45,15 @@ function useDialog() {
 }
 
 /** Runs `submit`, reports success/failure, and keeps the dialog form from double-sending. */
-function useSubmit(submit: SubmitAction, kind: "delete" | "reserve", onDone: (duplicate: boolean) => void) {
+function useSubmit(submit: SubmitAction, onDone: () => void) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const run = (fields: Omit<SubmitInput, "kind">) => {
+  const run = (payload: SubmitPayload) => {
     setError(null);
     start(async () => {
       try {
-        const result = await submit({ kind, ...fields });
-        if (result.ok) onDone(result.duplicate);
+        const result = await submit(payload);
+        if (result.ok) onDone();
         else setError(errorText(result));
       } catch (e) {
         console.error("[next-steps] submit failed", e);
@@ -55,75 +64,105 @@ function useSubmit(submit: SubmitAction, kind: "delete" | "reserve", onDone: (du
   return { run, error, pending, clearError: () => setError(null) };
 }
 
+/**
+ * Delete: a confirmation pop-up; once confirmed, access ends on the control plane at once. A second pop-up then says
+ * the site is removed within 24 hours; closing it reloads the page, which now lands on the (refusing) gate.
+ */
 export function DeleteAction({ submit, alreadySent }: { submit: SubmitAction; alreadySent: boolean }) {
   const d = copy.delete.dialog;
-  const dialog = useDialog();
-  const [sent, setSent] = useState(alreadySent);
-  const [reason, setReason] = useState("");
+  const confirm = useDialog();
+  const done = useDialog();
   const id = useId();
-  const { run, error, pending, clearError } = useSubmit(submit, "delete", () => {
-    setSent(true);
-    dialog.close();
+  const { run, error, pending, clearError } = useSubmit(submit, () => {
+    confirm.close();
+    done.open();
   });
 
-  useEffect(() => setSent(alreadySent), [alreadySent]);
-
-  if (sent) return <p className="spl-sent" role="status">{copy.delete.sent}</p>;
+  if (alreadySent) return <p className="spl-sent" role="status">{copy.delete.sent}</p>;
   return (
     <>
-      <button type="button" className="spl-btn spl-btn--delete" onClick={dialog.open}>{copy.delete.button}</button>
-      <dialog ref={dialog.ref} className="spl-dialog" aria-labelledby={`${id}-t`} onClick={dialog.onBackdrop} onClose={clearError}>
+      <button type="button" className="spl-btn spl-btn--delete" onClick={confirm.open}>{copy.delete.button}</button>
+      <dialog ref={confirm.ref} className="spl-dialog" aria-labelledby={`${id}-t`} aria-describedby={`${id}-d`} onClick={confirm.onBackdrop} onClose={clearError}>
         <form
           className="spl-form"
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
-            run({ message: reason.trim() });
+            run({ kind: "delete" });
           }}
         >
           <h2 className="spl-dtitle" id={`${id}-t`}>{d.title}</h2>
-          <p className="spl-dtext">{d.intro}</p>
-          <label className="spl-box" htmlFor={`${id}-r`}>
-            <span className="spl-fieldlabel">{d.reasonLabel}</span>
-            <textarea
-              id={`${id}-r`}
-              className="spl-field"
-              value={reason}
-              maxLength={MAX_MESSAGE}
-              placeholder={d.reasonPlaceholder}
-              aria-describedby={`${id}-h`}
-              onChange={(e) => setReason(e.target.value)}
-            />
-            <span className="spl-fieldhint" id={`${id}-h`}>{copy.common.charsLeft(MAX_MESSAGE - reason.length)}</span>
-          </label>
-          <p className="spl-dtext">{d.reasonHint}</p>
+          <p className="spl-dtext" id={`${id}-d`}>{d.intro}</p>
           {error && <p className="spl-error" role="alert">{error}</p>}
           <div className="spl-actions">
-            <button type="button" className="spl-btn spl-btn--ghost" onClick={dialog.close}>{d.cancel}</button>
+            <button type="button" className="spl-btn spl-btn--ghost" onClick={confirm.close}>{d.cancel}</button>
             <button type="submit" className="spl-btn spl-btn--delete" disabled={pending} aria-busy={pending}>{pending ? d.pending : d.submit}</button>
           </div>
         </form>
+      </dialog>
+      {/* Access has already ended: whichever way this closes (button, Escape), the page reloads onto the gate. */}
+      <dialog ref={done.ref} className="spl-dialog spl-dialog--toast" role="alertdialog" aria-labelledby={`${id}-dt`} onClose={() => window.location.reload()}>
+        <div className="spl-form">
+          <p className="spl-dtext spl-dtext--done" id={`${id}-dt`}>{copy.delete.sent}</p>
+          <div className="spl-actions">
+            <button type="button" className="spl-btn spl-btn--go" autoFocus onClick={done.close}>{copy.common.close}</button>
+          </div>
+        </div>
       </dialog>
     </>
   );
 }
 
-export function ReserveAction({
-  submit, alreadySent, formUrl,
-}: { submit: SubmitAction; alreadySent: boolean; formUrl: string }) {
+/** "Dokončajmo oblikovanje": the client sends their wishes, logo and photos; we review them and send the order link. */
+export function OrderAction({
+  submit, alreadySent, formUrl, email: knownEmail,
+}: { submit: SubmitAction; alreadySent: boolean; formUrl: string; email: string }) {
   const d = copy.reserve.dialog;
   const dialog = useDialog();
   const [sent, setSent] = useState(alreadySent);
   const [name, setName] = useState("");
+  const [email, setEmail] = useState(knownEmail);
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
-  const [nameError, setNameError] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [preparing, setPreparing] = useState(false);
+  const [fieldError, setFieldError] = useState<"name" | "email" | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
-  const { run, error, pending, clearError } = useSubmit(submit, "reserve", () => {
+  const { run, error, pending, clearError } = useSubmit(submit, () => {
     setSent(true);
     dialog.close();
   });
 
   useEffect(() => setSent(alreadySent), [alreadySent]);
+
+  const addFiles = async (incoming: File[]) => {
+    if (!incoming.length) return;
+    setFileError(null);
+    setPreparing(true);
+    try {
+      const shrunk = await Promise.all(incoming.filter((f) => f.size > 0).map(shrinkImage));
+      // Functional update: two quick picks while shrinking must add up, not replace each other.
+      setFiles((prev) => {
+        const next = [...prev, ...shrunk];
+        const problem = checkFiles(next);
+        if (problem) {
+          setFileError(FILE_ERRORS[problem]);
+          return prev;
+        }
+        return next;
+      });
+    } finally {
+      setPreparing(false);
+    }
+  };
+
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragging(false);
+    void addFiles(Array.from(e.dataTransfer.files));
+  };
 
   if (sent) {
     return (
@@ -140,51 +179,112 @@ export function ReserveAction({
   return (
     <>
       <button type="button" className="spl-btn spl-btn--go" onClick={dialog.open}>{copy.reserve.button}<Arrow /></button>
-      <dialog ref={dialog.ref} className="spl-dialog" aria-labelledby={`${id}-t`} onClick={dialog.onBackdrop} onClose={() => { clearError(); setNameError(false); }}>
+      <dialog
+        ref={dialog.ref}
+        className="spl-dialog spl-dialog--wide"
+        aria-labelledby={`${id}-t`}
+        onClick={dialog.onBackdrop}
+        onClose={() => { clearError(); setFieldError(null); setFileError(null); }}
+      >
         <form
           className="spl-form"
           noValidate
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
-            if (!name.trim()) {
-              setNameError(true);
-              return;
-            }
-            setNameError(false);
-            run({ name: name.trim(), phone: phone.trim(), message: message.trim() });
+            if (!name.trim()) return setFieldError("name");
+            if (!EMAIL_RE.test(email.trim())) return setFieldError("email");
+            setFieldError(null);
+            const form = new FormData();
+            form.set("name", name.trim());
+            form.set("email", email.trim());
+            form.set("phone", phone.trim());
+            form.set("message", message.trim());
+            for (const f of files) form.append("files", f, f.name);
+            run(form);
           }}
         >
-          <h2 className="spl-dtitle" id={`${id}-t`}>{d.title}</h2>
+          <div className="spl-dhead">
+            <h2 className="spl-dtitle" id={`${id}-t`}>{d.title}</h2>
+            <button type="button" className="spl-x" aria-label={copy.common.close} onClick={dialog.close}>
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+            </button>
+          </div>
           <p className="spl-dtext">{d.intro}</p>
+
           <div className="spl-fieldwrap">
             <label className="spl-box" htmlFor={`${id}-n`}>
-            <span className="spl-fieldlabel">{d.nameLabel}</span>
-            <input
-              id={`${id}-n`}
-              className="spl-field"
-              value={name}
-              maxLength={120}
-              autoComplete="name"
-              aria-invalid={nameError}
-              aria-describedby={nameError ? `${id}-ne` : undefined}
-              onChange={(e) => setName(e.target.value)}
-            />
+              <span className="spl-fieldlabel">{d.nameLabel}</span>
+              <input
+                id={`${id}-n`} className="spl-field" value={name} maxLength={ORDER_MAX.name} autoComplete="name"
+                aria-invalid={fieldError === "name"} aria-describedby={fieldError === "name" ? `${id}-ne` : undefined}
+                onChange={(e) => setName(e.target.value)}
+              />
             </label>
-            {nameError && <p className="spl-fieldhint" id={`${id}-ne`} role="alert">{copy.common.errors.name}</p>}
+            {fieldError === "name" && <p className="spl-fieldhint" id={`${id}-ne`} role="alert">{copy.common.errors.name}</p>}
           </div>
-          <label className="spl-box" htmlFor={`${id}-p`}>
-            <span className="spl-fieldlabel">{d.phoneLabel}</span>
-            <input id={`${id}-p`} className="spl-field" type="tel" value={phone} maxLength={40} autoComplete="tel" onChange={(e) => setPhone(e.target.value)} />
-          </label>
+
+          <div className="spl-row">
+            <div className="spl-fieldwrap">
+              <label className="spl-box" htmlFor={`${id}-e`}>
+                <span className="spl-fieldlabel">{d.emailLabel}</span>
+                <input
+                  id={`${id}-e`} className="spl-field" type="email" value={email} maxLength={ORDER_MAX.email} autoComplete="email"
+                  aria-invalid={fieldError === "email"} aria-describedby={fieldError === "email" ? `${id}-ee` : undefined}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              {fieldError === "email" && <p className="spl-fieldhint" id={`${id}-ee`} role="alert">{copy.common.errors.email}</p>}
+            </div>
+            <label className="spl-box" htmlFor={`${id}-p`}>
+              <span className="spl-fieldlabel">{d.phoneLabel}</span>
+              <input id={`${id}-p`} className="spl-field" type="tel" value={phone} maxLength={ORDER_MAX.phone} autoComplete="tel" onChange={(e) => setPhone(e.target.value)} />
+            </label>
+          </div>
+
           <label className="spl-box" htmlFor={`${id}-m`}>
             <span className="spl-fieldlabel">{d.messageLabel}</span>
-            <textarea id={`${id}-m`} className="spl-field" value={message} maxLength={MAX_MESSAGE} placeholder={d.messagePlaceholder} onChange={(e) => setMessage(e.target.value)} />
-            <span className="spl-fieldhint">{copy.common.charsLeft(MAX_MESSAGE - message.length)}</span>
+            <textarea id={`${id}-m`} className="spl-field" value={message} maxLength={ORDER_MAX.message} placeholder={d.messagePlaceholder} onChange={(e) => setMessage(e.target.value)} />
+            <span className="spl-fieldhint">{copy.common.charsLeft(ORDER_MAX.message - message.length)}</span>
           </label>
+
+          <div
+            className="spl-drop"
+            data-dragging={dragging}
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+          >
+            <span className="spl-fieldlabel" id={`${id}-fl`}>{d.filesLabel}</span>
+            <p className="spl-drophint">
+              {d.filesHint.before}
+              <button type="button" className="spl-linkbtn" aria-describedby={`${id}-fl`} onClick={() => inputRef.current?.click()}>{d.filesPick}</button>
+              {d.filesHint.after}
+            </p>
+            <input
+              ref={inputRef} type="file" multiple accept={ACCEPT} className="spl-sr" tabIndex={-1} aria-hidden="true"
+              onChange={(e) => { void addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }}
+            />
+            {preparing && <p className="spl-drophint" role="status">{d.filesPreparing}</p>}
+            {files.length > 0 && (
+              <ul className="spl-files">
+                {files.map((f, i) => (
+                  <li key={`${f.name}-${i}`}>
+                    <span className="spl-fname">{f.name}</span>
+                    <span className="spl-fsize">{formatSize(f.size)}</span>
+                    <button type="button" className="spl-x spl-x--sm" aria-label={d.filesRemove(f.name)} onClick={() => setFiles(files.filter((_, j) => j !== i))}>
+                      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {fileError && <p className="spl-fieldhint" role="alert">{fileError} {d.filesLarger}</p>}
+          </div>
+
           {error && <p className="spl-error" role="alert">{error}</p>}
           <div className="spl-actions">
             <button type="button" className="spl-btn spl-btn--ghost" onClick={dialog.close}>{d.cancel}</button>
-            <button type="submit" className="spl-btn spl-btn--go" disabled={pending} aria-busy={pending}>{pending ? d.pending : d.submit}</button>
+            <button type="submit" className="spl-btn spl-btn--go" disabled={pending || preparing} aria-busy={pending}>{pending ? d.pending : d.submit}</button>
           </div>
         </form>
       </dialog>
