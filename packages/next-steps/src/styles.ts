@@ -37,7 +37,7 @@ html:has(.spl-dialog[open]) { overflow: hidden; }
 .spl-next .spl-dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 4px rgb(127 224 176 / .18); }
 .spl-next .spl-badge[data-warn="true"] { box-shadow: inset 0 0 0 1px rgb(255 138 122 / .55); color: #ffb3a8; }
 .spl-next .spl-badge[data-warn="true"] .spl-dot { background: var(--coral); box-shadow: 0 0 0 4px rgb(255 138 122 / .2); }
-.spl-next .spl-lead { margin: 0; max-width: 40ch; font-size: 16px; line-height: 1.5; color: rgb(238 243 246 / .7); }
+.spl-next .spl-lead { margin: 0; max-width: 33.75rem; font-size: 16px; line-height: 1.5; color: rgb(238 243 246 / .7); }
 @media (min-width: 640px) { .spl-next .spl-lead { font-size: 17px; } }
 .spl-next .spl-steps { display: grid; margin: .9rem 0 0; padding: 0; list-style: none; counter-reset: spl; border-top: 1px solid rgb(238 243 246 / .12); }
 .spl-next .spl-steps li { display: grid; grid-template-columns: 2.5rem 1fr; gap: .75rem; margin: 0; padding: 1.15rem 0; counter-increment: spl; border-bottom: 1px solid rgb(238 243 246 / .12); }
