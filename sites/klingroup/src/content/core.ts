@@ -49,10 +49,8 @@ export const coreShape = {
   footer: section("Footer", {
     tagline: text("Tagline", { multiline: true }),
     navTitle: text("Column: pages", { max: 30 }),
-    legalTitle: text("Column: legal", { max: 30 }),
+    moreTitle: text("Column: more (employees link)", { max: 30 }),
     contactTitle: text("Column: contact", { max: 30 }),
-    terms: text("Link: terms", { max: 40 }),
-    privacy: text("Link: privacy", { max: 40 }),
     staff: text("Link: for employees", { max: 40 }),
     staffUrl: text("Employees link URL (webmail, check with client)", { max: 200 }),
     rights: text("Rights line (after © and year)", { max: 80 }),
@@ -131,10 +129,8 @@ export const coreDefaults = {
   footer: {
     tagline: "Družinski čistilni servis iz Raven na Koroškem, zaupanja vreden partner v koroški, štajerski in prekmurski regiji.",
     navTitle: "Strani",
-    legalTitle: "Pravno",
+    moreTitle: "Več",
     contactTitle: "Kontakt",
-    terms: "Splošni pogoji uporabe",
-    privacy: "Zasebnost in piškotki",
     staff: "Za zaposlene",
     staffUrl: "https://www.klingroup.si:2096/",
     rights: "Vse pravice pridržane.",

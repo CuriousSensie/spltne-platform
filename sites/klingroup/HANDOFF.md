@@ -6,7 +6,7 @@ Run locally: `SITE_DEV_BYPASS=1` is already in `.env.local`; `pnpm dev` in this 
 Note: the platform `.gitignore` ignores `*.md`; use `git add -f` for this file.
 
 ## What is built
-Home · Storitve (overview) · Dnevno čiščenje · Generalna čiščenja (anchored sub-offerings) · Reference (filter by area/place/sector, map ↔ list) · Kontakt (+ "ogled" form) · O nas · Zaposlitev (+ open application) · Splošni pogoji · Zasebnost in piškotki · 404 · favicon / apple icon.
+Home · Storitve (overview) · Dnevno čiščenje · Generalna čiščenja (anchored sub-offerings) · Reference (filter by area/place/sector, map ↔ list) · Kontakt (+ "ogled" form) · O nas · Zaposlitev (+ open application) · 404 · favicon / apple icon.
 Home carries the visual system: stock architecture photography, a custom line-illustration family (drawn on the logo's single-stroke grid, animated on scroll), a dark map band with rays from the Ravne headquarters and a ticker of the 22 client names, a method line that draws while scrolling, CSS-only hero entrance.
 
 ## Where this differs from the brief (platform rules win)
@@ -24,7 +24,7 @@ Matches §2 on every point checked (22 references with addresses, harashop mailt
 
 ## Open questions for the client
 1. **Form recipient.** Live "email" link points to `info@harashop.com` (never used). Forms currently go to the displayed `lea.klingroup@gmail.com`: confirm, and consider a domain address.
-2. Legal name **KLIN GROUP, d.o.o.** (business-registry listing) vs brand Klingroup: confirm with AJPES; used in footer, contact, legal pages.
+2. Legal name **KLIN GROUP, d.o.o.** (business-registry listing) vs brand Klingroup: confirm with AJPES; used in footer and contact.
 3. Opening hours, registration and VAT numbers, social profiles: none shown.
 4. Director title: live says "Direktor" for Lea Koren Rednak. "Direktor" or "direktorica"? Photo and quote slots exist (`about.directorQuote`, hidden while empty).
 5. Logo as vector (SVG/AI). `LogoMark.tsx` is our redraw of the JPG.
@@ -67,7 +67,7 @@ Swap in `src/lib/images.ts` + `src/assets/`; alt texts are in content `media`.
 Family company, long tradition, 30+ employees, Koroška/Štajerska/Prekmurje, values (expertise, personal approach, punctuality, reliability, prompt response), staff development / economic and social security / jobs for the most vulnerable, "dober čistilni servis…": live home + /o-nas/. Services and sub-offerings, protection of documents and property, work at height, protective coatings, regular renewal of equipment, "time that does not disturb work": live service pages. Free site visit and exact quote after it: live home. 22 references and addresses: live /reference/ (count computed from data). Contact: live /kontakt/ (Gozdarska corrected from "Gozdraska" per map query and registry). No founding year, certification, price, hours, testimonial or response time is stated anywhere.
 
 ## Needs a native speaker / lawyer
-All Slovenian copy was written without a native review (formal "vi"; check diacritics, plurals such as "Prikazani naročniki: N", "Direktor"). Terms and privacy/cookies are **templates**; they must be reviewed by the client's lawyer (the cookie statement assumes no analytics/marketing cookies).
+All Slovenian copy was written without a native review (formal "vi"; check diacritics, plurals such as "Prikazani naročniki: N", "Direktor"). No terms or privacy/cookies pages are in the preview (removed 2026-11-30: we do not write legal text under the client's name). They are added later with the client; the form consent lines then link to the privacy page again.
 
 ## QA (local production build, gate removed in a throw-away copy; the Playwright/axe/Lighthouse scripts were not kept)
 - `spletne lint klingroup`: ok. `pnpm typecheck`: ok. `pnpm build`: ok (16 routes).
@@ -82,7 +82,7 @@ All Slovenian copy was written without a native review (formal "vi"; check diacr
 ## Go-live checklist
 1. Confirm recipient; set `SITE_FORM_DELIVERY=live`, `RESEND_API_KEY`, `FORM_FROM` (verified domain), test both forms and the auto-reply (the reply goes to a user-typed address; the rate limit is per server instance, add Turnstile or an edge rule).
 2. Replace stock photos and the logo; fill director quote, partners, PDF, jobs if available.
-3. Lawyer review of terms and privacy; native proofreading.
+3. Terms and privacy pages supplied by the client (or their lawyer); native proofreading.
 4. Drop noindex, add sitemap/robots, OG image (art not prepared yet), canonical host; redirect old WordPress URLs if any differ (paths kept: `/o-nas/`, `/reference/`, `/dnevno-ciscenje/`, `/generalna-ciscenja/`, `/zaposlitev/`, `/kontakt/`).
 5. Cookieless analytics in `track.ts` (`NEXT_PUBLIC_TRACKING_ENABLED=1`).
 6. Platform: `spletne sync-schema klingroup` (needs `ADMIN_URL`/`ADMIN_API_KEY`, not run), Vercel project + firewall, `*` CNAME, "Set password" in the admin.

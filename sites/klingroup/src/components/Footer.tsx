@@ -54,14 +54,8 @@ export function Footer({ t }: { t: Content }) {
             </address>
           </div>
           <div>
-            <h2>{footer.legalTitle}</h2>
+            <h2>{footer.moreTitle}</h2>
             <ul>
-              <li>
-                <Link href={ROUTES.terms}>{footer.terms}</Link>
-              </li>
-              <li>
-                <Link href={ROUTES.privacy}>{footer.privacy}</Link>
-              </li>
               <li>
                 <a href={footer.staffUrl} rel="noopener noreferrer" target="_blank">
                   {footer.staff}

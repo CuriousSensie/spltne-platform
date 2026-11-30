@@ -8,8 +8,6 @@ export const ROUTES = {
   about: "/o-nas",
   careers: "/zaposlitev",
   contact: "/kontakt",
-  terms: "/splosni-pogoji",
-  privacy: "/zasebnost",
 } as const;
 
 export type Audience = "stanovanjska" | "pisarne" | "sola" | "industrija" | "trgovina" | "drugo";

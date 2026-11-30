@@ -101,8 +101,6 @@ export const coreShape = {
     servicesHeading: text("Heading: services", { max: 40 }),
     contactHeading: text("Heading: contact", { max: 40 }),
     copyright: text("Copyright"),
-    terms: text("Link: terms", { max: 40 }),
-    privacy: text("Link: privacy policy", { max: 40 }),
   }),
 };
 
@@ -244,7 +242,5 @@ export const coreDefaults: Defaults = {
     servicesHeading: "Storitve",
     contactHeading: "Kontakt",
     copyright: "© V-SERVIS d.o.o.",
-    terms: "Splošni pogoji",
-    privacy: "Politika zasebnosti",
   },
 };

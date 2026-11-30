@@ -33,7 +33,6 @@ export const formShape = {
     required: text("Required marker aria text", { max: 20 }),
     optional: text("Optional label", { max: 20 }),
     consent: text("GDPR consent wording", { multiline: true }),
-    consentLink: text("GDPR link text", { max: 40 }),
     honeypot: text("Spam trap label (hidden)", { max: 60 }),
     errSpace: text("Error: space type", { max: 100 }),
     errService: text("Error: service", { max: 100 }),
@@ -114,7 +113,6 @@ export const formDefaults = {
     optional: "ni obvezno",
     consent:
       "Strinjam se, da Klingroup moje podatke uporabi za odgovor na povpraševanje in pripravo ponudbe.",
-    consentLink: "Zasebnost in piškotki",
     honeypot: "Tega polja ne izpolnjujte",
     errSpace: "Izberite vrsto prostora.",
     errService: "Izberite storitev.",

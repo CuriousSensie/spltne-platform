@@ -45,9 +45,3 @@ export const ARTICLES: readonly { slug: string; photo: PhotoKey }[] = [
 ] as const;
 
 export const articleHref = (slug: string): string => `${ROUTES.blog}/${slug}`;
-
-/** The studio's own legal pages (spletne.com). The preview links to them; no legal text is written into a client site. */
-export const LEGAL_URLS = {
-  terms: "https://spletne.com/splosni-pogoji",
-  privacy: "https://spletne.com/politika-zasebnosti",
-} as const;

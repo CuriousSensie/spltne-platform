@@ -1,12 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Field } from "@/components/fields";
 import { describedBy } from "@/lib/aria";
 import type { Delivery } from "@/lib/delivery";
 import { applyBody, emptyApply, mailtoHref, validateApply, type ApplyValues, type Errors } from "@/lib/form";
-import { ROUTES } from "@/lib/site";
 import { track } from "@/lib/track";
 import type { Content } from "@/lib/types";
 
@@ -135,7 +133,7 @@ export function ApplyForm({ form, apply, contact, delivery }: Props) {
         <label className="check">
           <input type="checkbox" name="consent" checked={v.consent} onChange={(e) => set("consent", e.target.checked)} aria-invalid={Boolean(err("consent"))} aria-describedby={err("consent") ? "a-consent-err" : undefined} />
           <span>
-            {form.consent} <Link href={ROUTES.privacy}>{form.consentLink}</Link>
+            {form.consent}
           </span>
         </label>
         {err("consent") ? (
