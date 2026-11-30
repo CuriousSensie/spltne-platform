@@ -25,26 +25,23 @@ export function daysPhrase(days: number): string {
 }
 
 export const copy = {
-  label: "Zasebni predogled spletne strani",
-  title: { before: "Vaša stran je pripravljena. ", em: "Kaj naprej?" },
-  lead: "Če vam je všeč, jo skupaj dokončamo in predamo. Če ne, jo izbrišemo skupaj z vsemi vašimi podatki.",
+  label: "Kako naprej?",
+  title: { before: "Vaša stran je pripravljena." },
+  lead: "Pri pripravi predloge smo izhajali iz vaše obstoječe spletne strani. Predogled je dostopen samo vam prek osebnega gesla in vas k ničemur ne zavezuje. Če vam je všeč, jo skupaj dokončamo. Če ne, jo izbrišemo.",
   stepsLabel: "Če vam je všeč",
   sectionAria: "Naslednji koraki za vaš predogled",
   badgeAria: "Preostali čas predogleda",
 
   delete: {
-    access: "Ni po vašem okusu?",
+    access: "Če smo zgrešili",
     body: (days: number | null) =>
       `${days === null ? "Vaše geslo je časovno omejeno." : `Vaše geslo velja ${daysPhrase(days)}.`} Po izteku bo spletna stran samodejno in trajno izbrisana. Vse fotografije, logotipi, besedila in drugi podatki bodo nepovratno odstranjeni. Vaših podatkov ne hranimo.`,
-    hint: "Ne želite nadaljevati? Stran lahko izbrišete tudi takoj.",
+    hint: "Ne želite nadaljevati? Stran lahko izbrišete tudi takoj preko gumba na desni strani.",
     button: "Izbriši spletno stran",
-    sent: "Zahtevo za izbris smo prejeli. Stran in vse vaše podatke bomo odstranili v nekaj dneh.",
+    sent: "Prejeli smo vašo zahtevo za izbris. Stran in vaše podatke bomo trajno odstranili v roku 24 ur. Hvala.",
     dialog: {
       title: "Izbris spletne strani",
-      intro: `Stran bomo skupaj z vsemi vašimi podatki (fotografije, logotipi, besedila) trajno izbrisali v ${DELETE_WITHIN_DAYS} dneh. Do takrat jo hranimo samo zaradi varnosti, če bi se premislili.`,
-      reasonLabel: "Zakaj stran ni po vašem okusu? (neobvezno)",
-      reasonHint: "Vaše mnenje nam pomaga, da naslednjič naredimo bolje.",
-      reasonPlaceholder: "Npr. barve, slog, besedila …",
+      intro: `Stran in vaše podatke bomo trajno odstranili v roku 24 ur. Dotlej si lahko še premislite in vašo stran še obnovimo, kasneje to ne bo več mogoče.`,
       submit: "Pošlji zahtevo za izbris",
       cancel: "Prekliči",
       pending: "Pošiljam …",
@@ -53,25 +50,24 @@ export const copy = {
 
   reserve: {
     steps: [
-      { title: `Rezervirajte predogled (${RESERVATION_EUR} €)`, text: "Znesek se všteje v končno ceno. Če se ne odločite za nadaljevanje, vam ga vrnemo." },
-      { title: "Skupaj jo dokončamo", text: "Sporočite spremembe, dodatne želje, fotografije in logotip. Mi jih vnesemo, skupaj izpilimo videz." },
-      { title: `Doplačate preostalih ${BALANCE_EUR} €`, text: "Ko ste zadovoljni, stran predamo in jo namestimo na vašo domeno." },
+      { title: `Dokončno oblikovanje spletne strani - 59 €`, text: "Skupaj dokončamo dizajn. Sporočite spremembe, dodajte slike, besedila, predloge. Posodobljen predogled vam pošljemo v dveh dneh." },
+      { title: `Izdelava spletne strani in predaja - 200 €`, text: "Spletno stran dokončamo, objavimo in povežemo z vašo domeno." },
     ],
-    button: `Rezerviraj predogled (${RESERVATION_EUR} €)`,
-    sent: "Hvala! Rezervacijo smo prejeli. V 24 urah vam pišemo s povezavo za plačilo in nadaljnjimi koraki.",
+    button: `Dokončajmo oblikovanje`,
+    sent: "Hvala. Vaše vsebine smo prejeli. Pregledali jih bomo in vam bomo tekom dneva poslali povezavo za naročilo (59 €) ter vas obvestili o nadaljnjih korakih.",
     next: {
-      title: "Spremembe, fotografije in logotip",
-      text: "Vse, kar želite spremeniti ali dodati, nam pošljite prek obrazca na naši strani.",
+      title: "Spremembe, fotografije, besedila",
+      text: "Vse, kar želite spremeniti ali dodati, nam pošljite prek obrazca na naši spletni strani.",
       link: "Odpri obrazec",
     },
     dialog: {
-      title: "Rezervacija predogleda",
-      intro: `Po oddaji vam v 24 urah pošljemo povezavo za plačilo rezervacije (${RESERVATION_EUR} €). Ta znesek se všteje v končno ceno strani.`,
+      title: "Oblikovanje strani",
+      intro: `Vsebine bomo pregledali in vam poslali povezavo za naročilo (59 €) ter vas obvestili o nadaljnjih korakih.`,
       nameLabel: "Ime in priimek",
       phoneLabel: "Telefon (neobvezno)",
       messageLabel: "Vaše želje (neobvezno)",
       messagePlaceholder: "Npr. spremembe besedil, barv, želene fotografije …",
-      submit: "Pošlji rezervacijo",
+      submit: "Pošlji",
       cancel: "Prekliči",
       pending: "Pošiljam …",
     },
@@ -81,8 +77,8 @@ export const copy = {
     close: "Zapri",
     charsLeft: (n: number) => `Še ${n} znakov`,
     errors: {
-      generic: "Zahteve ni bilo mogoče poslati. Poskusite znova ali nam pišite.",
-      limited: "Poslali ste preveč zahtev. Poskusite znova čez nekaj časa.",
+      generic: "Zahteve ni bilo mogoče poslati. Poskusite znova ali nam pišite po e-pošti.",
+      limited: "Poslali ste preveč zahtev. Poskusite znova kasneje.",
       name: "Vpišite ime.",
     },
     already: "Zahtevo smo že prejeli. Pišite nam, če želite kaj dodati.",
