@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@spletne/next-steps": "workspace:*",
     "jose": "^6.2.18",
     "mongodb": "^7.9.1",
     "next": "16.4.6",

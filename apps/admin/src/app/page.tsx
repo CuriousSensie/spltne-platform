@@ -65,7 +65,7 @@ export default async function Home() {
           <section className="card" aria-labelledby="req-h" style={{ marginBottom: "1.5rem" }}>
             <header className="card-head">
               <h2 id="req-h">Needs attention</h2>
-              <p className="mut">Clients who pressed Delete or Reserve on their preview. Open the site to handle the request.</p>
+              <p className="mut">Clients who pressed Delete or sent their design content from their preview. Open the site to handle the request.</p>
             </header>
             <RequestList rows={requestRows} />
           </section>

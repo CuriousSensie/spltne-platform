@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Shares the order-form rules with the previews (TypeScript source).
+  transpilePackages: ["@spletne/next-steps"],
   // The admin is internal; never let it be indexed or framed.
   async headers() {
     return [

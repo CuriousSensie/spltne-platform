@@ -11,7 +11,7 @@ export interface RequestRow {
   notified: boolean;
 }
 
-export const KIND_LABEL: Record<RequestKind, string> = { delete: "Delete", reserve: "Reserve" };
+export const KIND_LABEL: Record<RequestKind, string> = { delete: "Delete", reserve: "Design content" };
 
 /** Open client requests across all sites (dashboard) with a short excerpt; the site page has the full message. */
 export function RequestList({ rows }: { rows: RequestRow[] }) {

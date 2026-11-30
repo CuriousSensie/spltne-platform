@@ -1,4 +1,4 @@
-import { DuplicateError, type AdminRecord, type ContentRecord, type SiteRecord, type SiteRequest, type Store, type TicketRecord } from "./types";
+import { DuplicateError, type AdminRecord, type ContentRecord, type OrderRecord, type SiteRecord, type SiteRequest, type Store, type TicketRecord } from "./types";
 
 /** In-memory Store for tests and offline dev. Mirrors the Mongo unique indexes. */
 export function createMemoryStore(): Store {
@@ -8,6 +8,7 @@ export function createMemoryStore(): Store {
   const failures = new Map<string, Date[]>();
   const requests = new Map<string, SiteRequest>();
   const tickets = new Map<string, TicketRecord>();
+  const orders = new Map<string, OrderRecord>();
   const find = (pred: (s: SiteRecord) => boolean) => [...sites.values()].find(pred) ?? null;
 
   return {
@@ -65,6 +66,13 @@ export function createMemoryStore(): Store {
     },
     async countRequestsSince(slug, since) {
       return [...requests.values()].filter((r) => r.slug === slug && r.createdAt >= since).length;
+    },
+    async insertOrder(order) { orders.set(order.id, { ...order }); },
+    async listOrders(slug) {
+      return [...orders.values()].filter((o) => o.slug === slug).sort((a, b) => b.acceptedAt.getTime() - a.acceptedAt.getTime());
+    },
+    async deleteOrdersFor(slug) {
+      for (const [id, o] of orders) if (o.slug === slug) orders.delete(id);
     },
     async deleteRequestsFor(slug) {
       for (const [id, r] of requests) if (r.slug === slug) requests.delete(id);

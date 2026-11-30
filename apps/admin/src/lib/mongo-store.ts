@@ -1,5 +1,5 @@
 import { MongoClient, MongoServerError, type Collection, type Db } from "mongodb";
-import { DuplicateError, type AdminRecord, type ContentRecord, type SiteRecord, type SiteRequest, type Store, type TicketRecord } from "./types";
+import { DuplicateError, type AdminRecord, type ContentRecord, type OrderRecord, type SiteRecord, type SiteRequest, type Store, type TicketRecord } from "./types";
 
 type Doc<T extends { id: string }> = Omit<T, "id"> & { _id: string };
 type ContentDoc = Omit<ContentRecord, "slug"> & { _id: string };
@@ -31,6 +31,7 @@ export async function createMongoStore(uri: string, dbName: string): Promise<Mon
   const attempts: Collection<AttemptDoc> = db.collection("attempts");
   const admins: Collection<Doc<AdminRecord>> = db.collection("admins");
   const requests: Collection<Doc<SiteRequest>> = db.collection("requests");
+  const orders: Collection<Doc<OrderRecord>> = db.collection("orders");
   const tickets: Collection<{ _id: string; slug: string; expiresAt: Date }> = db.collection("tickets");
 
   await Promise.all([
@@ -45,6 +46,7 @@ export async function createMongoStore(uri: string, dbName: string): Promise<Mon
     admins.createIndex({ email: 1 }, { unique: true }),
     requests.createIndex({ slug: 1, createdAt: -1 }),
     requests.createIndex({ status: 1, createdAt: -1 }),
+    orders.createIndex({ slug: 1, acceptedAt: -1 }),
     // Login tickets live for a minute; Mongo reaps them after that.
     tickets.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
@@ -128,6 +130,12 @@ export async function createMongoStore(uri: string, dbName: string): Promise<Mon
     },
     async countRequestsSince(slug, since) { return requests.countDocuments({ slug, createdAt: { $gte: since } }); },
     async deleteRequestsFor(slug) { await requests.deleteMany({ slug }); },
+    async insertOrder(order) { await orders.insertOne(toDoc(order) as never); },
+    async listOrders(slug) {
+      const docs = await orders.find({ slug }).sort({ acceptedAt: -1 }).toArray();
+      return docs.map((d) => fromDoc<OrderRecord>(d));
+    },
+    async deleteOrdersFor(slug) { await orders.deleteMany({ slug }); },
     async insertTicket(ticket) { await tickets.insertOne({ _id: ticket.hash, slug: ticket.slug, expiresAt: ticket.expiresAt }); },
     async consumeTicket(hash, slug, now) {
       // One atomic delete: of two concurrent redemptions only one can win.

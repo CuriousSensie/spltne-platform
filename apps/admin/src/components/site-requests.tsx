@@ -20,9 +20,12 @@ export function SiteRequests({ slug, requests, deleteBy }: { slug: string; reque
           <dl className="facts two">
             <div><dt>Name</dt><dd>{r.name || "-"}</dd></div>
             <div><dt>Phone</dt><dd>{r.phone || "-"}</dd></div>
-            <div><dt>Email on record</dt><dd>{r.contactEmail ? <a href={`mailto:${r.contactEmail}`}>{r.contactEmail}</a> : "-"}</dd></div>
+            <div><dt>Email</dt><dd>{r.contactEmail ? <a href={`mailto:${r.contactEmail}`}>{r.contactEmail}</a> : "-"}</dd></div>
           </dl>
-          <p className="msg">{r.message || <span className="mut">No message.</span>}</p>
+          {r.attachments?.length ? (
+            <p className="mut">Attached ({r.attachments.length}, in the notification email only, not stored here): {r.attachments.join(", ")}</p>
+          ) : null}
+          {(r.kind === "reserve" || r.message) && <p className="msg">{r.message || <span className="mut">No message.</span>}</p>}
 
           {r.kind === "delete" && r.status === "open" && (
             <div className="confirm-box">
@@ -36,7 +39,7 @@ export function SiteRequests({ slug, requests, deleteBy }: { slug: string; reque
             </div>
           )}
           {r.kind === "reserve" && r.status === "open" && (
-            <p className="mut">Reply to the client (reply-to is set), send the Stripe payment link for the 20 EUR hold, then mark as handled.</p>
+            <p className="mut">Review the content (the files are in the notification email), then send the client the order link from &quot;Order&quot; above. It ends at the 59 EUR payment. Then mark as handled.</p>
           )}
           {r.status === "open" && (
             <form action={markRequestDone.bind(null, slug, r.id)}>

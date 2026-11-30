@@ -25,6 +25,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@spletne/next-steps':
+        specifier: workspace:*
+        version: link:../../packages/next-steps
       jose:
         specifier: ^6.2.18
         version: 6.2.18

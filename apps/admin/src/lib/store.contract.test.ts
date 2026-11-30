@@ -71,6 +71,19 @@ function contract(name: string, make: () => Promise<{ store: Store; close?: () =
       expect(await store.listRequests({ slug: "bravo" })).toHaveLength(1);
     });
 
+    it("stores order confirmations per site, newest first, and drops them with the site", async () => {
+      const t0 = new Date("2026-11-30T10:00:00Z");
+      const base = { companyName: "A", email: "a@a.si", referenceAllowed: true, finalPaymentEur: 200, termsVersion: "v", ip: "1.1.1.1", userAgent: "ua" };
+      await store.insertOrder({ ...base, id: "o1", slug: "alpha", acceptedAt: t0 });
+      await store.insertOrder({ ...base, id: "o2", slug: "alpha", acceptedAt: new Date(t0.getTime() + 1000) });
+      await store.insertOrder({ ...base, id: "o3", slug: "bravo", acceptedAt: t0 });
+      expect((await store.listOrders("alpha")).map((o) => o.id)).toEqual(["o2", "o1"]);
+      expect(await store.listOrders("alpha")).toEqual(expect.arrayContaining([expect.objectContaining({ id: "o1", acceptedAt: t0, referenceAllowed: true })]));
+      await store.deleteOrdersFor("alpha");
+      expect(await store.listOrders("alpha")).toEqual([]);
+      expect(await store.listOrders("bravo")).toHaveLength(1);
+    });
+
     it("keeps the code (password hash) unique on update, and uses a login ticket exactly once", async () => {
       const a = await store.getSiteBySlug("alpha");
       const b = await store.getSiteBySlug("bravo");

@@ -25,12 +25,37 @@ describe("submitClientRequest", () => {
     mailEnv();
     const site = await acme();
     const f = vi.fn(async () => Response.json({ id: "1" }));
-    const out = await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "delete", message: "Too blue" }, f as unknown as typeof fetch);
+    const out = await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "delete" }, f as unknown as typeof fetch);
     expect(out).toMatchObject({ ok: true, duplicate: false, emailed: true });
     const body = JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string) as Record<string, unknown>;
     expect(body).toMatchObject({ to: ["us@spletne.com"], reply_to: "owner@acme.si", subject: "Delete request: Acme d.o.o." });
-    expect(String(body.text)).toContain("Too blue");
     expect((await deps.store.listRequests({ slug: "acme" }))[0]).toMatchObject({ notified: true });
+  });
+
+  it("mails the order form's files and the typed email, and stores only the file names", async () => {
+    mailEnv();
+    const site = await acme();
+    const f = vi.fn(async () => Response.json({ id: "1" }));
+    const files = [{ filename: "logo.png", content: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) }];
+    const out = await submitClientRequest(deps, { token: site.apiToken, slug: "acme", kind: "reserve", name: "Ana", email: "Ana@Acme.si", message: "Več modre", files }, f as unknown as typeof fetch);
+    expect(out).toMatchObject({ ok: true, duplicate: false, emailed: true });
+    const body = JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string) as Record<string, unknown>;
+    expect(body).toMatchObject({ reply_to: "ana@acme.si", attachments: [{ filename: "logo.png", content: "iVBORw==" }] });
+    const [stored] = await deps.store.listRequests({ slug: "acme" });
+    expect(stored).toMatchObject({ contactEmail: "ana@acme.si", attachments: ["logo.png"], status: "open" });
+    expect(JSON.stringify(stored)).not.toContain("iVBOR");
+  });
+
+  it("when the email with files fails, closes the request and asks the client to send again", async () => {
+    mailEnv();
+    const site = await acme();
+    const failing = vi.fn(async () => Response.json({ message: "nope" }, { status: 500 }));
+    const files = [{ filename: "a.pdf", content: new Uint8Array([0x25, 0x50, 0x44, 0x46]) }];
+    const input = { token: site.apiToken, slug: "acme", kind: "reserve" as const, name: "Ana", files };
+    expect(await submitClientRequest(deps, input, failing as unknown as typeof fetch)).toEqual({ ok: false, reason: "mail_failed" });
+    expect((await deps.store.listRequests({ slug: "acme" }))[0]).toMatchObject({ status: "handled" });
+    const ok = vi.fn(async () => Response.json({ id: "1" }));
+    expect(await submitClientRequest(deps, input, ok as unknown as typeof fetch)).toMatchObject({ ok: true, duplicate: false, emailed: true });
   });
 
   it("a delete request ends access at once: password, preview code and status all refuse, and a repeat click is safe", async () => {

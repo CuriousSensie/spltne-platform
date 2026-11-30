@@ -10,6 +10,7 @@ import { SiteTabs } from "@/components/site-tabs";
 import { SubmitButton } from "@/components/submit-button";
 import { Topbar } from "@/components/topbar";
 import { requireAdmin } from "@/lib/admin-session";
+import { ORDER_LINK_DAYS, orderLink } from "@/lib/orders";
 import { deleteByDate } from "@/lib/requests";
 import { getDeps } from "@/lib/runtime";
 import { EXTEND_DAYS_MAX, PREVIEW_DAYS, effectiveStatus } from "@/lib/services";
@@ -27,6 +28,8 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
   if (!site || site.status === "deleted") notFound();
   const content = await deps.store.getContent(slug);
   const requests = await deps.store.listRequests({ slug });
+  const orders = await deps.store.listOrders(slug);
+  const link = orderLink(deps, slug);
   const openRequests = requests.filter((r) => r.status === "open");
   const status = effectiveStatus(site);
   const daysLeft = Math.ceil((site.expiresAt.getTime() - Date.now()) / DAY_MS);
@@ -128,6 +131,34 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
                   pendingLabel="Disabling…"
                 />
               </div>
+            </section>
+
+            <section className="card" aria-labelledby="order-h">
+              <header className="card-head">
+                <h2 id="order-h">Order</h2>
+                <p className="mut">
+                  After reviewing the client&apos;s content, email them this link. It opens &ldquo;Potrditev naročila&rdquo; on spletne.com
+                  (terms, reference permission) and ends at the 59 EUR payment. Valid {ORDER_LINK_DAYS} days.
+                </p>
+              </header>
+              <p className="copyline"><code style={{ wordBreak: "break-all" }}>{link.url}</code><CopyButton value={link.url} label="Copy order link" /></p>
+              {orders.length > 0 ? (
+                <ul className="reqs" style={{ marginTop: "1rem" }}>
+                  {orders.map((o) => (
+                    <li key={o.id}>
+                      <div>
+                        <strong>Confirmed {dateTime.format(o.acceptedAt)}</strong>
+                        <p className="mut">
+                          {o.companyName} · <a href={`mailto:${o.email}`}>{o.email}</a><br />
+                          Reference {o.referenceAllowed ? "allowed" : <strong>not allowed</strong>} · second payment {o.finalPaymentEur} EUR · terms v{o.termsVersion}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mut" style={{ marginTop: ".75rem" }}>Not confirmed yet.</p>
+              )}
             </section>
 
             <section className="card" aria-labelledby="det-h">

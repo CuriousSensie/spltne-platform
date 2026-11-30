@@ -5,8 +5,13 @@ export function emailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
 }
 
+export interface MailAttachment {
+  filename: string;
+  content: Uint8Array;
+}
+
 export async function sendMail(
-  input: { to: string; subject: string; text: string; replyTo?: string },
+  input: { to: string; subject: string; text: string; replyTo?: string; attachments?: MailAttachment[] },
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
   const key = process.env.RESEND_API_KEY;
@@ -21,8 +26,11 @@ export async function sendMail(
       subject: input.subject,
       text: input.text,
       ...(input.replyTo ? { reply_to: input.replyTo } : {}),
+      ...(input.attachments?.length
+        ? { attachments: input.attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content).toString("base64") })) }
+        : {}),
     }),
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(input.attachments?.length ? 30_000 : 10_000),
   });
   if (!res.ok) {
     const detail = ((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? `HTTP ${res.status}`;
@@ -62,27 +70,35 @@ export function requestEmail(input: {
   name: string;
   phone: string;
   message: string;
+  attachments?: string[];
   deleteByIso?: string;
 }) {
   const isDelete = input.kind === "delete";
   const lines = [
-    isDelete ? "The client asks us to DELETE their preview." : "The client wants to RESERVE their preview (20 EUR).",
+    isDelete
+      ? "The client asks us to DELETE their preview."
+      : "The client sent their content to FINISH THE DESIGN (wishes, logo, photos are attached).",
     "",
     `Business: ${input.businessName}`,
     `Preview:  https://${input.host}`,
     `Email:    ${input.contactEmail || "-"}`,
-    `Name:     ${input.name || "-"}`,
-    `Phone:    ${input.phone || "-"}`,
-    "",
-    isDelete ? "Reason:" : "Wishes / notes:",
-    input.message || "-",
-    "",
   ];
+  if (!isDelete) {
+    lines.push(
+      `Name:     ${input.name || "-"}`,
+      `Phone:    ${input.phone || "-"}`,
+      `Files:    ${input.attachments?.length ? input.attachments.join(", ") : "none"}`,
+      "",
+      "Wishes / notes:",
+      input.message || "-",
+    );
+  }
+  lines.push("");
   if (isDelete && input.deleteByIso) lines.push(`Access is already revoked (password and code stopped working). Delete everything by hand by ${input.deleteByIso.slice(0, 16).replace("T", " ")} UTC (checklist in the admin).`);
-  else lines.push("Reply to this email to answer the client, and send them the Stripe payment link.");
+  else lines.push("Review the content, then send the client the order confirmation link (admin: \"Copy order link\"); it ends at the 59 EUR payment.");
   lines.push(`Admin: ${input.adminUrl}`);
   return {
-    subject: `${isDelete ? "Delete request" : "Reservation"}: ${input.businessName}`,
+    subject: `${isDelete ? "Delete request" : "Design content"}: ${input.businessName}`,
     text: lines.join("\n"),
   };
 }

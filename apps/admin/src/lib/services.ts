@@ -208,6 +208,10 @@ export async function createSite(
 /**
  * Sets the client password (also the code on spletne.com): the one the admin chose (validated), or a fresh random one.
  * Returned for one-time display. A typed password that another preview already uses is refused.
+ *
+ * Setting a password is the moment the client gets access, so the preview's PREVIEW_DAYS start now (not when the site
+ * was scaffolded, which would eat into them while we design). It also switches an ended preview back on and closes an
+ * open delete request, like `extendSite`.
  */
 export async function rotatePassword(deps: Deps, slug: string, chosen?: string): Promise<string> {
   const custom = chosen?.trim();
@@ -215,16 +219,25 @@ export async function rotatePassword(deps: Deps, slug: string, chosen?: string):
     const problem = validateAccessPassword(custom);
     if (problem) throw new InvalidPasswordError(problem);
   }
+  const site = await deps.store.getSiteBySlug(slug);
+  if (!site || site.status === "deleted") throw new Error(`Unknown site: ${slug}`);
   for (let attempt = 0; attempt < 5; attempt++) {
     const password = custom ? normalizePassword(custom).toUpperCase() : generateAccessPassword();
+    const now = nowOf(deps);
     try {
       const ok = await deps.store.updateSite(slug, {
         passwordHash: await hashPassword(normalizePassword(password)),
         passwordCipher: sealSecret(password, deps.codePepper),
-        passwordSetAt: nowOf(deps),
+        passwordSetAt: now,
         codeHash: hashCode(password, deps.codePepper),
+        // Never shorten a preview the partner already extended.
+        expiresAt: new Date(Math.max(site.expiresAt.getTime(), now.getTime() + PREVIEW_DAYS * DAY_MS)),
+        ...(site.status === "expired" ? { status: "live" as const } : {}),
       });
       if (!ok) throw new Error(`Unknown site: ${slug}`);
+      for (const request of await deps.store.listRequests({ slug, status: "open" })) {
+        if (request.kind === "delete") await markRequestHandled(deps, request.id, "admin (new password set)");
+      }
       return password;
     } catch (error) {
       if (error instanceof DuplicateError) {
@@ -334,6 +347,7 @@ export async function markDeleted(deps: Deps, slug: string): Promise<void> {
   });
   await deps.store.deleteContent(slug);
   await deps.store.deleteRequestsFor(slug);
+  await deps.store.deleteOrdersFor(slug);
 }
 
 /**
@@ -420,6 +434,8 @@ export interface PreviewStatus {
   openRequests: RequestKind[];
   /** Length of a preview in days, so the block's texts never hard-code it. */
   previewDays: number;
+  /** Prefills the email field of the order form (only ever sent to this site's own server, with its token). */
+  contactEmail: string;
 }
 
 /** What the site's "next steps" block shows. The token only unlocks its own site (same rule as `readPublished`). */
@@ -436,6 +452,7 @@ export async function getPreviewStatus(
     expiresAt: site.expiresAt.toISOString(),
     openRequests: [...new Set(open.map((r) => r.kind))],
     previewDays: PREVIEW_DAYS,
+    contactEmail: site.contactEmail,
   };
 }
 
@@ -450,7 +467,12 @@ export type CreateRequestOutcome =
  */
 export async function createRequest(
   deps: Deps,
-  input: { token: string; slug: string; kind: RequestKind; message?: string; name?: string; phone?: string },
+  input: {
+    token: string; slug: string; kind: RequestKind; message?: string; name?: string; phone?: string;
+    /** Order form: the email the client typed (validated by the caller). */
+    email?: string;
+    attachments?: string[];
+  },
 ): Promise<CreateRequestOutcome> {
   const site = await deps.store.getSiteByTokenHash(hashToken(input.token));
   if (!site || site.slug !== input.slug || site.status === "deleted") return { ok: false, reason: "not_found" };
@@ -470,7 +492,8 @@ export async function createRequest(
     message: cleanText(input.message ?? "", REQUEST_MAX.message, true),
     name: cleanText(input.name ?? "", REQUEST_MAX.name),
     phone: cleanText(input.phone ?? "", REQUEST_MAX.phone),
-    contactEmail: site.contactEmail,
+    contactEmail: cleanText(input.email ?? "", 254).toLowerCase() || site.contactEmail,
+    ...(input.attachments?.length ? { attachments: input.attachments.map((n) => cleanText(n, 100)) } : {}),
     createdAt: now,
     notified: false,
   };

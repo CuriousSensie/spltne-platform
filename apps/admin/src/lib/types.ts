@@ -24,23 +24,45 @@ export interface SiteRecord {
 export type RequestKind = "delete" | "reserve";
 export type RequestStatus = "open" | "handled";
 
-/** A message from a client's preview: "delete my site" or "reserve it". Shown in the admin and emailed to us. */
+/** A message from a client's preview: "delete my site", or "reserve" = the order form (wishes, logo, photos). Shown in the admin and emailed to us. */
 export interface SiteRequest {
   id: string;
   slug: string;
   kind: RequestKind;
   status: RequestStatus;
-  /** Delete: the optional reason. Reserve: wishes and notes. */
+  /** Reserve: wishes and notes. Delete: empty (older delete requests may carry a reason). */
   message: string;
   name: string;
   phone: string;
-  /** Copied from the site record when the request was made. */
+  /** The email the client typed in the order form, else the one on the site record when the request was made. */
   contactEmail: string;
+  /** Names of the files the client attached. The files themselves are never stored: they only go out in the email. */
+  attachments?: string[];
   createdAt: Date;
   /** False when the notification email could not be sent; the request is still in the admin. */
   notified: boolean;
   handledAt?: Date;
   handledBy?: string;
+}
+
+/**
+ * The client confirmed the order on spletne.com ("Potrditev naročila") before paying the first part. Kept as the record
+ * of what they agreed to: the B2B and offer-terms box (required), and whether we may use the site as a reference.
+ */
+export interface OrderRecord {
+  id: string;
+  slug: string;
+  companyName: string;
+  email: string;
+  /** Unticked = the second payment is FINAL_PAYMENT_EUR + REFERENCE_SURCHARGE_EUR. */
+  referenceAllowed: boolean;
+  finalPaymentEur: number;
+  /** Which wording of the offer terms the client accepted (`ORDER_TERMS_VERSION`). */
+  termsVersion: string;
+  acceptedAt: Date;
+  /** Client IP and browser as seen by spletne.com, as evidence of the acceptance. */
+  ip: string;
+  userAgent: string;
 }
 
 export interface ContentRecord {
@@ -106,6 +128,11 @@ export interface Store {
   countRequestsSince(slug: string, since: Date): Promise<number>;
   /** Removes every request of a site (used when the site is deleted for good). */
   deleteRequestsFor(slug: string): Promise<void>;
+
+  insertOrder(order: OrderRecord): Promise<void>;
+  /** Newest first. */
+  listOrders(slug: string): Promise<OrderRecord[]>;
+  deleteOrdersFor(slug: string): Promise<void>;
 
   insertTicket(ticket: TicketRecord): Promise<void>;
   /** Atomically uses up a ticket: true only if it exists for this site and has not expired. */

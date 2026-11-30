@@ -123,6 +123,13 @@ describe("verifySitePassword", () => {
     advance(PREVIEW_DAYS * DAY + 1);
     expect(await attempt(c, fresh)).toEqual({ ok: false, reason: "expired" });
   });
+
+  it("does not shorten a preview the partner already extended", async () => {
+    await make();
+    const extended = await extendSite(deps, "acme", 30);
+    await rotatePassword(deps, "acme");
+    expect((await deps.store.getSiteBySlug("acme"))!.expiresAt.getTime()).toBe(extended.getTime());
+  });
 });
 
 describe("resolvePreviewCode (the code is the client password)", () => {
@@ -359,6 +366,7 @@ describe("client requests (delete / reserve)", () => {
       expiresAt: new Date(clock.getTime() + PREVIEW_DAYS * DAY).toISOString(),
       openRequests: [],
       previewDays: PREVIEW_DAYS,
+      contactEmail: "owner@acme.si",
     });
     expect(await getPreviewStatus(deps, { token: a.apiToken, slug: "other" })).toBeNull();
     expect(await getPreviewStatus(deps, { token: "nope", slug: "acme" })).toBeNull();
@@ -461,5 +469,22 @@ describe("syncCodesFromPasswords (one-off migration)", () => {
     expect(r.updated).toEqual(["one"]);
     expect(r.collisions).toEqual(["two"]);
     expect(JSON.stringify(r)).not.toContain(one.password);
+  });
+});
+
+describe("password set starts the preview's days", () => {
+  it("restarts PREVIEW_DAYS from the moment the password is set, keeps a draft a draft, and re-enables an ended preview", async () => {
+    await make();
+    advance(4 * DAY);
+    await rotatePassword(deps, "acme");
+    expect((await deps.store.getSiteBySlug("acme"))?.expiresAt).toEqual(new Date(clock.getTime() + PREVIEW_DAYS * DAY));
+
+    await createSite(deps, { slug: "draft", businessName: "D", contactEmail: "d@d.si", status: "draft" });
+    await rotatePassword(deps, "draft");
+    expect((await deps.store.getSiteBySlug("draft"))?.status).toBe("draft");
+
+    await deps.store.updateSite("acme", { status: "expired" });
+    await rotatePassword(deps, "acme");
+    expect((await deps.store.getSiteBySlug("acme"))?.status).toBe("live");
   });
 });

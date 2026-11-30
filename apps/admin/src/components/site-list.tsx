@@ -89,7 +89,7 @@ export function SiteList({ rows }: { rows: SiteRow[] }) {
               <td className="hide-sm">{r.email}</td>
               <td>
                 <span className="chip" data-s={r.status}>{r.status}</span>
-                {r.requests.map((k) => <span key={k} className="chip req" data-k={k}>{k === "delete" ? "Delete requested" : "Reserve requested"}</span>)}
+                {r.requests.map((k) => <span key={k} className="chip req" data-k={k}>{k === "delete" ? "Delete requested" : "Design content sent"}</span>)}
               </td>
               <td>
                 {expiryText(r)}
