@@ -77,7 +77,7 @@ export function requestEmail(input: {
   const lines = [
     isDelete
       ? "The client asks us to DELETE their preview."
-      : "The client sent their content to FINISH THE DESIGN (wishes, logo, photos are attached).",
+      : "Step 1 of 2: the client sent their content to FINISH THE DESIGN (wishes, logo, photos are attached).",
     "",
     `Business: ${input.businessName}`,
     `Preview:  https://${input.host}`,
@@ -95,10 +95,11 @@ export function requestEmail(input: {
   }
   lines.push("");
   if (isDelete && input.deleteByIso) lines.push(`Access is already revoked (password and code stopped working). Delete everything by hand by ${input.deleteByIso.slice(0, 16).replace("T", " ")} UTC (checklist in the admin).`);
-  else lines.push("Review the content, then send the client the order confirmation link (admin: \"Copy order link\"); it ends at the 59 EUR payment.");
+  else lines.push("Next, the client confirms the order in the same dialog: that arrives as \"[2/2] Order confirmed\". No second email = they stopped after step 1.");
   lines.push(`Admin: ${input.adminUrl}`);
   return {
-    subject: `${isDelete ? "Delete request" : "Design content"}: ${input.businessName}`,
+    // "1/2": the order's first step; "[2/2] Order confirmed" follows as its own email when the client confirms.
+    subject: isDelete ? `Delete request: ${input.businessName}` : `[1/2] Design content: ${input.businessName}`,
     text: lines.join("\n"),
   };
 }

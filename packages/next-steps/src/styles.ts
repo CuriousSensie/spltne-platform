@@ -106,6 +106,24 @@ html:has(.spl-dialog[open]) { overflow: hidden; }
 .spl-dialog .spl-btn--delete { background: #ff8a7a; color: #2a0a06; }
 .spl-dialog .spl-btn--delete:hover { background: #ffa093; }
 .spl-dialog--wide { width: min(42rem, calc(100vw - 2rem)); }
+.spl-dialog .spl-dstep { margin: 0 0 .35rem; font-size: 11px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: rgb(184 201 216 / .75); }
+.spl-dialog .spl-csec { display: grid; gap: .6rem; padding-top: 1rem; border-top: 1px solid rgb(238 243 246 / .12); }
+.spl-dialog .spl-ch { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -.01em; color: var(--foam); text-transform: none; }
+.spl-dialog .spl-total { margin: 0; font-size: clamp(1.9rem, 5vw, 2.4rem); font-weight: 300; line-height: 1; letter-spacing: -.04em; color: var(--foam); font-variant-numeric: tabular-nums; }
+.spl-dialog .spl-prices { display: grid; gap: .35rem; margin: 0; font-size: 15px; }
+.spl-dialog .spl-prices div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.spl-dialog .spl-prices dt { color: rgb(238 243 246 / .7); }
+.spl-dialog .spl-prices dd { margin: 0; white-space: nowrap; font-weight: 500; color: var(--foam); font-variant-numeric: tabular-nums; }
+.spl-dialog .spl-small { margin: 0; font-size: 13px; line-height: 1.45; color: rgb(238 243 246 / .55); }
+.spl-dialog .spl-note { padding: .5rem .75rem; border-radius: .75rem; background: rgb(238 243 246 / .05); }
+.spl-dialog .spl-center { text-align: center; }
+.spl-dialog .spl-check { display: flex; gap: .75rem; margin: 0; font-size: 15px; line-height: 1.5; color: rgb(238 243 246 / .85); cursor: pointer; }
+.spl-dialog .spl-check input { flex: none; width: 1.25rem; height: 1.25rem; margin: .15rem 0 0; accent-color: var(--foam); cursor: pointer; }
+.spl-dialog .spl-terms { display: grid; gap: .5rem; padding: 1rem 1.1rem; border-radius: 1rem; background: rgb(238 243 246 / .07); box-shadow: inset 0 0 0 1px rgb(238 243 246 / .1); }
+.spl-dialog .spl-terms .spl-ch { font-size: 15px; }
+.spl-dialog .spl-terms ul { display: grid; gap: .35rem; margin: 0; padding-left: 1.1rem; font-size: 13px; line-height: 1.45; color: rgb(238 243 246 / .7); }
+.spl-dialog .spl-check a, .spl-dialog .spl-small a { color: var(--foam); text-decoration: underline; text-decoration-color: rgb(238 243 246 / .4); text-underline-offset: 3px; }
+.spl-dialog .spl-btn[disabled] { cursor: not-allowed; }
 .spl-dialog--toast { width: min(28rem, calc(100vw - 2rem)); }
 .spl-dialog .spl-dtext--done { color: var(--foam); font-size: 17px; }
 .spl-dialog .spl-dhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }

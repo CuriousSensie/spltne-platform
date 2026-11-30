@@ -436,6 +436,10 @@ export interface PreviewStatus {
   previewDays: number;
   /** Prefills the email field of the order form (only ever sent to this site's own server, with its token). */
   contactEmail: string;
+  /** Prefills the company name in order step 2. */
+  businessName: string;
+  /** The client already confirmed the order (step 2). */
+  orderConfirmed: boolean;
 }
 
 /** What the site's "next steps" block shows. The token only unlocks its own site (same rule as `readPublished`). */
@@ -453,6 +457,8 @@ export async function getPreviewStatus(
     openRequests: [...new Set(open.map((r) => r.kind))],
     previewDays: PREVIEW_DAYS,
     contactEmail: site.contactEmail,
+    businessName: site.businessName,
+    orderConfirmed: (await deps.store.listOrders(site.slug)).length > 0,
   };
 }
 

@@ -53,10 +53,10 @@ describe("request notifications", () => {
     expect(del.text).toContain("2026-11-27 10:00");
     expect(del.text).toContain("already revoked");
     const res = requestEmail({ ...base, kind: "reserve", attachments: ["logo.png", "hero.jpg"] });
-    expect(res.subject).toBe("Design content: Acme");
+    expect(res.subject).toBe("[1/2] Design content: Acme");
     expect(res.text).toContain("Bolj modro");
     expect(res.text).toContain("logo.png, hero.jpg");
-    expect(res.text).toContain("Copy order link");
+    expect(res.text).toContain("[2/2] Order confirmed");
     expect(res.text).toContain("https://app.spletne.com/sites/acme");
   });
 

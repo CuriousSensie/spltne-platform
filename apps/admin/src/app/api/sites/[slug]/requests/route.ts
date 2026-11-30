@@ -1,18 +1,23 @@
-import { OrderFieldsSchema } from "@spletne/next-steps/client";
+import { ConfirmSchema, OrderFieldsSchema } from "@spletne/next-steps/client";
 import { checkFiles, contentMatchesType, safeFileName } from "@spletne/next-steps/files";
 import { z } from "zod";
 import { bearer, json, parseBody, serverError } from "@/lib/http";
 import type { MailAttachment } from "@/lib/mailer";
+import { confirmOrder } from "@/lib/orders";
 import { submitClientRequest, type SubmitOutcome } from "@/lib/requests";
 import { getDeps } from "@/lib/runtime";
 import { REQUEST_LIMIT, REQUEST_MAX } from "@/lib/services";
 
-const Body = z.object({
-  kind: z.enum(["delete", "reserve"]),
-  message: z.string().max(REQUEST_MAX.message).optional(),
-  name: z.string().max(REQUEST_MAX.name).optional(),
-  phone: z.string().max(REQUEST_MAX.phone).optional(),
-});
+const Body = z.union([
+  z.object({
+    kind: z.enum(["delete", "reserve"]),
+    message: z.string().max(REQUEST_MAX.message).optional(),
+    name: z.string().max(REQUEST_MAX.name).optional(),
+    phone: z.string().max(REQUEST_MAX.phone).optional(),
+  }),
+  // Order step 2: `termsAccepted` must be literally true. IP and browser come from the site's server action.
+  ConfirmSchema.extend({ ip: z.string().max(64).default(""), userAgent: z.string().max(400).default("") }),
+]);
 
 type OrderInput = { name: string; email: string; phone: string; message: string; files: MailAttachment[] };
 
@@ -50,7 +55,7 @@ function respond(result: SubmitOutcome): Response {
   return json({ error: "Not found" }, 404);
 }
 
-/** A client pressed Delete (JSON) or sent the order form (multipart, with files) on their preview. Bearer = that site's token. */
+/** A client pressed Delete (JSON), sent order step 1 (multipart, with files) or confirmed step 2 (JSON) on their preview. Bearer = that site's token. */
 export async function POST(
   request: Request,
   ctx: { params: Promise<{ slug: string }> },
@@ -72,6 +77,12 @@ export async function POST(
   const body = await parseBody(request, Body);
   if (!body.ok) return body.response;
   try {
+    if (body.data.kind === "confirm") {
+      const { kind: _kind, termsAccepted: _accepted, ...order } = body.data;
+      const result = await confirmOrder(await getDeps(), { token, slug, ...order });
+      if (result.ok) return json({ ok: true, duplicate: false }, 201);
+      return respond(result);
+    }
     return respond(await submitClientRequest(await getDeps(), { token, slug, ...body.data }));
   } catch (error) {
     return serverError("request", error);

@@ -78,6 +78,21 @@ describe("postRequest", () => {
   it("validates with the same schema the actions use", () => {
     expect(SubmitSchema.safeParse({ kind: "delete" }).success).toBe(true);
   });
+
+  it("sends order step 2 only with the terms box ticked, as JSON to the same endpoint", async () => {
+    quiet();
+    const f = vi.fn(async () => Response.json({ ok: true, duplicate: false }, { status: 201 }));
+    const step2 = { kind: "confirm", companyName: " Acme d.o.o. ", email: "ana@acme.si", referenceAllowed: false, termsAccepted: true } as const;
+    for (const bad of [{ ...step2, termsAccepted: false }, { ...step2, companyName: "" }, { ...step2, email: "nope" }]) {
+      expect(await postRequest(opts(f as unknown as typeof fetch), bad)).toEqual({ ok: false, reason: "invalid" });
+    }
+    expect(f).not.toHaveBeenCalled();
+    expect(await postRequest(opts(f as unknown as typeof fetch), step2)).toEqual({ ok: true, duplicate: false });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://app.spletne.com/api/sites/acme/requests");
+    // Outside a Next request there are no headers: IP and browser go as empty strings.
+    expect(JSON.parse(init.body as string)).toEqual({ ...step2, companyName: "Acme d.o.o.", ip: "", userAgent: "" });
+  });
 });
 
 describe("changesFormUrl", () => {

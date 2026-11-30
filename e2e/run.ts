@@ -103,7 +103,6 @@ async function main(): Promise<void> {
   else { mongoUri = adminEnv.MONGO_URI; throwawayDb = `spl_e2e_${Date.now().toString(36)}`; }
   const env = {
     ...adminEnv, ...(process.env.E2E_MONGO ? { MONGO_DB: throwawayDb } : { STORE: "memory", ALLOW_MEMORY_STORE: "1" }), ADMIN_INSECURE_COOKIES: "1", NOTIFY_EMAIL: "" /* never mail a real inbox from a test run */, ROOT_DOMAIN: `localhost:${SITE_PORT}`, PREVIEW_SCHEME: "http",
-    MARKETING_SITE_URL: `http://localhost:${MARKETING_PORT}`,
   };
   const adminKey = adminEnv.ADMIN_API_KEY as string;
   const cli = (args: string[], extra: Record<string, string> = {}) =>
@@ -285,7 +284,7 @@ async function main(): Promise<void> {
     const resDialog = cp.locator("dialog[open]");
     await resDialog.waitFor({ timeout: 10_000 });
     check("order form prefills the client's email", (await resDialog.getByLabel("E-naslov").inputValue()) === "owner@demo.si", await resDialog.getByLabel("E-naslov").inputValue());
-    await resDialog.getByRole("button", { name: "Pošlji", exact: true }).click();
+    await resDialog.getByRole("button", { name: "Pošlji in nadaljuj", exact: true }).click();
     check("order form asks for a name before sending", await resDialog.getByText("Vpišite ime.").isVisible());
     await resDialog.getByLabel("Ime in priimek").fill("Ana Novak");
     await resDialog.getByLabel(/Vaše želje/).fill("Prosim večji logotip.");
@@ -294,8 +293,16 @@ async function main(): Promise<void> {
     await resDialog.locator("input[type=file]").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png });
     await resDialog.getByText("logo.png").waitFor({ timeout: 10_000 });
     check("order form lists the attached file", true);
-    await resDialog.getByRole("button", { name: "Pošlji", exact: true }).click();
-    await cp.locator("#naslednji-koraki").getByText("Vaše vsebine smo prejeli").waitFor({ timeout: 20_000 });
+    await resDialog.getByRole("button", { name: "Pošlji in nadaljuj", exact: true }).click();
+    // Step 2 in the same dialog: "Potrditev naročila", prefilled; the terms box gates the button.
+    await resDialog.getByRole("heading", { name: "Potrditev naročila" }).waitFor({ timeout: 20_000 });
+    check("after the content, the same dialog asks to confirm the order (step 2)", true);
+    check("order step 2 prefills the company and the email", (await resDialog.getByLabel("Naziv podjetja").inputValue()) === "E2E Demo d.o.o." && (await resDialog.getByLabel("E-naslov").inputValue()) === "owner@demo.si");
+    const confirmBtn = resDialog.getByRole("button", { name: "Potrdi naročilo" });
+    check("order button stays disabled until the terms are accepted", await confirmBtn.isDisabled());
+    await resDialog.getByRole("checkbox", { name: /Storitev naročam/ }).check();
+    await confirmBtn.click();
+    await cp.locator("#naslednji-koraki").getByText("Vaše naročilo in vsebine smo prejeli").waitFor({ timeout: 20_000 });
     const formLink = await cp.locator("#naslednji-koraki").getByRole("link", { name: /Odpri obrazec/ }).getAttribute("href");
     check("order form confirms and links to the changes form with this preview filled in", Boolean(formLink?.includes(`site=${encodeURIComponent(SITE_HOST)}`) && formLink.includes("ref=preview")), String(formLink));
 
@@ -304,8 +311,8 @@ async function main(): Promise<void> {
     await p.goto(`${ADMIN_URL}/sites/${SLUG}`);
     const resCard = p.locator("[aria-labelledby=requests-h]");
     check("site page shows the name, the wishes and the file name", (await resCard.innerText()).includes("Ana Novak") && (await resCard.innerText()).includes("Prosim večji logotip.") && (await resCard.innerText()).includes("logo.png"), await resCard.innerText());
-    const orderUrl = (await p.locator("[aria-labelledby=order-h] code").innerText()).trim();
-    check("site page shows an order link to spletne.com/narocilo", orderUrl.includes("/narocilo?t="), orderUrl);
+    const orderCard = p.locator("[aria-labelledby=order-h]");
+    check("admin shows the confirmation: no reference permission, second payment 225 EUR", (await orderCard.innerText()).includes("not allowed") && (await orderCard.innerText()).includes("225 EUR"), await orderCard.innerText());
     await resCard.getByRole("button", { name: "Mark as handled" }).first().click();
     await resCard.getByText("handled", { exact: true }).first().waitFor({ timeout: 15_000 });
     check("a request can be marked as handled", (await resCard.getByRole("button", { name: "Mark as handled" }).count()) === 0);
@@ -313,8 +320,6 @@ async function main(): Promise<void> {
     run("pnpm", ["exec", "next", "dev", "-p", String(MARKETING_PORT)], MARKETING_DIR, {
       CONTROL_PLANE_URL: ADMIN_URL, MARKETING_API_KEY: adminEnv.MARKETING_API_KEY as string,
       PREVIEW_ROOT_DOMAIN: `localhost:${SITE_PORT}`, PREVIEW_SCHEME: "http",
-      // A fake link: the browser's request to it is answered by the test, nothing reaches Stripe.
-      STRIPE_PAYMENT_LINK_59: "https://buy.stripe.com/test_e2e",
     }, "marketing");
     await waitFor(MARKETING_PORT, "/", undefined, 120_000);
     // `localhost` and `<slug>.localhost` are different sites for the browser (like spletne.com -> <slug>.spletne.com),
@@ -344,27 +349,6 @@ async function main(): Promise<void> {
     const direct = await (await browser.newContext()).newPage();
     await direct.goto(`http://${SITE_HOST}/`);
     check("opening the preview link directly still asks for the password", direct.url().includes("/gate"), direct.url());
-
-    // Order step 2 on spletne.com: the link from the admin, the terms box gates the button, the confirmation is recorded,
-    // and the client goes on to the Stripe link with their email and the preview filled in.
-    const op = await (await browser.newContext()).newPage();
-    let stripeUrl = "";
-    await op.route("https://buy.stripe.com/**", (r) => { stripeUrl = r.request().url(); return r.fulfill({ body: "stripe" }); });
-    await op.goto(orderUrl, { timeout: 120_000 });
-    await op.getByRole("heading", { name: "Potrditev naročila" }).waitFor({ timeout: 60_000 });
-    check("order page prefills the company and email", (await op.getByLabel("Naziv podjetja").inputValue()) === "E2E Demo d.o.o." && (await op.getByLabel("E-naslov").inputValue()) === "owner@demo.si");
-    const confirmBtn = op.getByRole("button", { name: "Potrdi naročilo in nadaljuj na plačilo" });
-    check("order button stays disabled until the terms are accepted", await confirmBtn.isDisabled());
-    await op.getByRole("checkbox", { name: /Storitev naročam/ }).check();
-    await confirmBtn.click();
-    await op.waitForURL(/buy\.stripe\.com/, { timeout: 60_000 });
-    check("confirming goes on to the Stripe link with email and preview", stripeUrl.includes("prefilled_email=owner%40demo.si") && stripeUrl.includes(`client_reference_id=${SLUG}`), stripeUrl);
-    await p.goto(`${ADMIN_URL}/sites/${SLUG}`);
-    const orderCard = p.locator("[aria-labelledby=order-h]");
-    check("admin shows the confirmation: no reference permission, second payment 225 EUR", (await orderCard.innerText()).includes("not allowed") && (await orderCard.innerText()).includes("225 EUR"), await orderCard.innerText());
-    const forged = await (await browser.newContext()).newPage();
-    await forged.goto(orderUrl.replace(/\.[^.]+$/, ".AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"), { timeout: 60_000 });
-    check("a forged order link shows the invalid-link page", (await forged.getByText("Povezava ni več veljavna").count()) === 1);
 
     // a draft that was not published must not be visible
     await p.goto(`${ADMIN_URL}/sites/${SLUG}/content`);

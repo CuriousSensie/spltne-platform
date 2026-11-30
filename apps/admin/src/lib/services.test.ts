@@ -367,6 +367,8 @@ describe("client requests (delete / reserve)", () => {
       openRequests: [],
       previewDays: PREVIEW_DAYS,
       contactEmail: "owner@acme.si",
+      businessName: "Acme d.o.o.",
+      orderConfirmed: false,
     });
     expect(await getPreviewStatus(deps, { token: a.apiToken, slug: "other" })).toBeNull();
     expect(await getPreviewStatus(deps, { token: "nope", slug: "acme" })).toBeNull();

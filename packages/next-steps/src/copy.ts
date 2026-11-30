@@ -67,7 +67,10 @@ export const copy = {
       },
     ],
     button: `Dokončajmo oblikovanje`,
-    sent: `Hvala. Vaše vsebine smo prejeli. Pregledali jih bomo in vam bomo tekom dneva poslali povezavo za naročilo (${FIRST_PAYMENT_EUR} €) ter vas obvestili o nadaljnjih korakih.`,
+    // Shown once both steps are done. Draft (was "…povezavo za naročilo"): check the wording.
+    sent: `Hvala. Vaše naročilo in vsebine smo prejeli. Pregledali jih bomo in vam tekom dneva poslali povezavo za plačilo (${FIRST_PAYMENT_EUR} €) ter vas obvestili o nadaljnjih korakih.`,
+    /** Step 1 sent, step 2 not yet (e.g. the dialog was closed in between). Draft: check the wording. */
+    waiting: "Vaše vsebine smo prejeli. Za oddajo naročila ga še potrdite.",
     next: {
       title: "Spremembe, fotografije, besedila",
       text: "Vse, kar želite spremeniti ali dodati, nam pošljite prek obrazca na naši spletni strani.",
@@ -75,7 +78,9 @@ export const copy = {
     },
     dialog: {
       title: "Oblikovanje strani",
-      intro: `Vsebine bomo pregledali in vam poslali povezavo za naročilo (${FIRST_PAYMENT_EUR} €) ter vas obvestili o nadaljnjih korakih.`,
+      // Draft (was "…poslali povezavo za naročilo"): check the wording.
+      intro: "Pošljite nam svoje želje, logotip in fotografije. V naslednjem koraku potrdite naročilo.",
+      step: "Korak 1 od 2",
       nameLabel: "Ime in priimek",
       emailLabel: "E-naslov",
       phoneLabel: "Telefon (neobvezno)",
@@ -87,10 +92,64 @@ export const copy = {
       filesLarger: `Večje datoteke nam lahko pošljete na ${STUDIO_EMAIL}.`,
       filesRemove: (name: string) => `Odstrani ${name}`,
       filesPreparing: "Pripravljam priponke …",
-      submit: "Pošlji",
+      submit: "Pošlji in nadaljuj",
       cancel: "Prekliči",
       pending: "Pošiljam …",
     },
+  },
+
+  /**
+   * Step 2 of the order, in the same dialog right after step 1: "Potrditev naročila". The texts are the partner's (h-19,
+   * "Texts for Claude"), word for word, except the ones marked as drafts (there is no redirect to Stripe any more: we
+   * email the payment link).
+   */
+  confirm: {
+    step: "Korak 2 od 2",
+    title: "Potrditev naročila",
+    intro: "Pred potrditvijo preverite podatke in se seznanite s pogoji ponudbe.",
+    price: {
+      heading: "Cena spletne strani",
+      total: `${FIRST_PAYMENT_EUR + FINAL_PAYMENT_EUR} €`,
+      rows: [
+        { label: "Zdaj – dokončanje oblikovanja", value: `${FIRST_PAYMENT_EUR} €` },
+        { label: "Pred namestitvijo – izdelava in objava", value: `${FINAL_PAYMENT_EUR} €` },
+      ],
+      note: "Skupna cena vključuje oblikovanje, izdelavo in namestitev spletne strani na vašo domeno.",
+    },
+    client: {
+      heading: "Podatki naročnika",
+      companyLabel: "Naziv podjetja",
+      companyPlaceholder: "Podjetje d.o.o.",
+      emailLabel: "E-naslov",
+      emailPlaceholder: "info@podjetje.si",
+    },
+    reference: {
+      heading: "Dovoljenje za uporabo reference",
+      label: "Dovoljujem, da spletno stran uporabite kot referenco svojega dela in njen posnetek predstavite na svoji spletni strani.",
+      note: `Če dovoljenja ne podate, se cena drugega dela plačila poveča za ${REFERENCE_SURCHARGE_EUR} €.`,
+    },
+    terms: {
+      heading: "Pogoji te ponudbe",
+      items: [
+        "Predogled spletne strani je brezplačen in ne predstavlja naročila.",
+        `Strošek dokončanja oblikovanja znaša ${FIRST_PAYMENT_EUR} €. Preostalih ${FINAL_PAYMENT_EUR} € za izdelavo in namestitev spletne strani plačate pred njeno objavo.`,
+        "Morebitne dodatne funkcionalnosti in večje spremembe se dogovorijo posebej.",
+        "Plačilo se nanaša na dogovorjene faze izvedbe projekta. V primeru neizvedbe dogovorjene storitve se uporabljajo veljavne zakonske pravice naročnika.",
+        "V veljavi ostajajo tudi splošni pogoji poslovanja spletne.com.",
+      ],
+    },
+    accept: {
+      before: "Storitev naročam za svojo registrirano dejavnost ter potrjujem, da sem se seznanil s pogoji te ponudbe in ",
+      link: "splošnimi pogoji poslovanja",
+      href: `${STUDIO_SITE}/splosni-pogoji`,
+      after: ".",
+    },
+    privacy: { before: "Seznanite se tudi s ", link: "politiko zasebnosti", href: `${STUDIO_SITE}/politika-zasebnosti`, after: "." },
+    // Drafts (the partner's texts sent the client on to Stripe): check the wording.
+    submit: "Potrdi naročilo",
+    pending: "Potrjujem …",
+    note: `Povezavo za plačilo (${FIRST_PAYMENT_EUR} €) vam pošljemo po e-pošti.`,
+    errors: { company: "Vpišite naziv podjetja." },
   },
 
   common: {

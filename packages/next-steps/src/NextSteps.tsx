@@ -77,7 +77,14 @@ export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: N
               </ol>
             </div>
             <div className="spl-primary">
-              <OrderAction submit={submit} alreadySent={open.has("reserve")} formUrl={formUrl} email={status?.contactEmail ?? ""} />
+              <OrderAction
+                submit={submit}
+                materialsSent={open.has("reserve")}
+                confirmed={status?.orderConfirmed ?? false}
+                formUrl={formUrl}
+                email={status?.contactEmail ?? ""}
+                company={status?.businessName ?? ""}
+              />
               <p className="spl-more">
                 {copy.common.more.text}
                 <a href={studioSite} target="_blank" rel="noreferrer">{copy.common.more.link}<span aria-hidden="true"> ↗</span></a>

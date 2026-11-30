@@ -18,6 +18,10 @@ export interface PreviewStatus {
   openRequests: ("delete" | "reserve")[];
   /** The email we have for the client: prefills the order form. Absent from older control planes. */
   contactEmail?: string;
+  /** Prefills the company name in step 2. */
+  businessName?: string;
+  /** The client already confirmed the order (step 2). */
+  orderConfirmed?: boolean;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -48,15 +52,28 @@ export async function fetchPreviewStatus(o: NextStepsOptions): Promise<PreviewSt
 }
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-export const ORDER_MAX = { name: 120, email: 254, phone: 40, message: 1000 } as const;
+export const ORDER_MAX = { name: 120, email: 254, phone: 40, message: 1000, company: 160 } as const;
 
-/** What the browser may send as JSON (Delete). Server actions are public endpoints, so this is validated again on the server. */
-export const SubmitSchema = z.object({
-  kind: z.enum(["delete", "reserve"]),
-  message: z.string().max(ORDER_MAX.message).optional(),
-  name: z.string().max(ORDER_MAX.name).optional(),
-  phone: z.string().max(ORDER_MAX.phone).optional(),
+/** Step 2 of the order ("Potrditev naročila"): the required terms box must be ticked. */
+export const ConfirmSchema = z.object({
+  kind: z.literal("confirm"),
+  companyName: z.string().trim().min(2).max(ORDER_MAX.company),
+  email: z.string().trim().max(ORDER_MAX.email).regex(EMAIL_RE),
+  referenceAllowed: z.boolean(),
+  termsAccepted: z.literal(true),
 });
+export type ConfirmInput = z.input<typeof ConfirmSchema>;
+
+/** What the browser may send as JSON (Delete, order step 2). Server actions are public endpoints, so this is validated again on the server. */
+export const SubmitSchema = z.union([
+  z.object({
+    kind: z.enum(["delete", "reserve"]),
+    message: z.string().max(ORDER_MAX.message).optional(),
+    name: z.string().max(ORDER_MAX.name).optional(),
+    phone: z.string().max(ORDER_MAX.phone).optional(),
+  }),
+  ConfirmSchema,
+]);
 export type SubmitInput = z.input<typeof SubmitSchema>;
 
 /** The order form ("Oblikovanje strani") as the browser sends it: fields plus attachments. */
@@ -67,7 +84,7 @@ export const OrderFieldsSchema = z.object({
   message: z.string().trim().max(ORDER_MAX.message),
 });
 
-/** Delete sends an object; the order form sends FormData (it carries files). */
+/** Delete and order step 2 send an object; order step 1 sends FormData (it carries files). */
 export type SubmitPayload = SubmitInput | FormData;
 
 export type SubmitResult =
@@ -95,7 +112,20 @@ export function buildOrderForm(form: FormData): FormData | null {
   return out;
 }
 
-/** Sends a Delete (JSON) or order (multipart, with files) request to the control plane. Never throws; the dialog shows `reason`. */
+/** The visitor's IP and User-Agent inside a server action; empty outside a Next request (tests). */
+async function clientInfo(): Promise<{ ip: string; userAgent: string }> {
+  try {
+    const { headers } = await import("next/headers");
+    const h = await headers();
+    const ip = (h.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || h.get("x-real-ip") || "";
+    return { ip: ip.slice(0, 64), userAgent: (h.get("user-agent") ?? "").slice(0, 400) };
+  } catch (error) {
+    console.warn("[next-steps] no request headers for the order confirmation", error);
+    return { ip: "", userAgent: "" };
+  }
+}
+
+/** Sends a Delete or order step 2 (JSON), or order step 1 (multipart, with files) request to the control plane. Never throws; the dialog shows `reason`. */
 export async function postRequest(o: NextStepsOptions, input: unknown): Promise<SubmitResult> {
   let payload: string | FormData;
   const headers: Record<string, string> = auth(o);
@@ -106,7 +136,8 @@ export async function postRequest(o: NextStepsOptions, input: unknown): Promise<
   } else {
     const parsed = SubmitSchema.safeParse(input);
     if (!parsed.success) return { ok: false, reason: "invalid" };
-    payload = JSON.stringify(parsed.data);
+    // The acceptance record keeps who confirmed: the client's IP and browser, as the preview received them.
+    payload = JSON.stringify(parsed.data.kind === "confirm" ? { ...parsed.data, ...(await clientInfo()) } : parsed.data);
     headers["Content-Type"] = "application/json";
   }
   try {

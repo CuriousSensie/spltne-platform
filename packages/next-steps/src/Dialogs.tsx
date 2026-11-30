@@ -112,13 +112,21 @@ export function DeleteAction({ submit, alreadySent }: { submit: SubmitAction; al
   );
 }
 
-/** "Dokončajmo oblikovanje": the client sends their wishes, logo and photos; we review them and send the order link. */
+type OrderStage = "materials" | "confirm" | "done";
+
+/**
+ * "Dokončajmo oblikovanje", two steps in one dialog: (1) the client sends their wishes, logo and photos, then (2) confirms
+ * the order (company, email, reference permission, terms). Each step reaches us as its own email; we then send the
+ * payment link. Closing the dialog after step 1 leaves the button on step 2.
+ */
 export function OrderAction({
-  submit, alreadySent, formUrl, email: knownEmail,
-}: { submit: SubmitAction; alreadySent: boolean; formUrl: string; email: string }) {
+  submit, materialsSent, confirmed, formUrl, email: knownEmail, company: knownCompany,
+}: { submit: SubmitAction; materialsSent: boolean; confirmed: boolean; formUrl: string; email: string; company: string }) {
   const d = copy.reserve.dialog;
+  const c = copy.confirm;
   const dialog = useDialog();
-  const [sent, setSent] = useState(alreadySent);
+  const initial: OrderStage = confirmed ? "done" : materialsSent ? "confirm" : "materials";
+  const [stage, setStage] = useState<OrderStage>(initial);
   const [name, setName] = useState("");
   const [email, setEmail] = useState(knownEmail);
   const [phone, setPhone] = useState("");
@@ -130,12 +138,23 @@ export function OrderAction({
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
+  const [company, setCompany] = useState(knownCompany);
+  const [orderEmail, setOrderEmail] = useState(knownEmail);
+  const [reference, setReference] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const [confirmError, setConfirmError] = useState<"company" | "email" | null>(null);
   const { run, error, pending, clearError } = useSubmit(submit, () => {
-    setSent(true);
+    setOrderEmail(email.trim());
+    setStage("confirm");
+    // Same dialog, new content: start step 2 at its top.
+    requestAnimationFrame(() => dialog.ref.current?.scrollTo({ top: 0 }));
+  });
+  const confirmRun = useSubmit(submit, () => {
     dialog.close();
+    setStage("done");
   });
 
-  useEffect(() => setSent(alreadySent), [alreadySent]);
+  useEffect(() => setStage(initial), [initial]);
 
   const addFiles = async (incoming: File[]) => {
     if (!incoming.length) return;
@@ -164,7 +183,7 @@ export function OrderAction({
     void addFiles(Array.from(e.dataTransfer.files));
   };
 
-  if (sent) {
+  if (stage === "done") {
     return (
       <>
         <p className="spl-sent" role="status">{copy.reserve.sent}</p>
@@ -176,16 +195,120 @@ export function OrderAction({
       </>
     );
   }
+  const closeIcon = (
+    <button type="button" className="spl-x" aria-label={copy.common.close} onClick={dialog.close}>
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+    </button>
+  );
+
   return (
     <>
+      {stage === "confirm" && <p className="spl-sent" role="status">{copy.reserve.waiting}</p>}
       <button type="button" className="spl-btn spl-btn--go" onClick={dialog.open}>{copy.reserve.button}<Arrow /></button>
       <dialog
         ref={dialog.ref}
         className="spl-dialog spl-dialog--wide"
         aria-labelledby={`${id}-t`}
         onClick={dialog.onBackdrop}
-        onClose={() => { clearError(); setFieldError(null); setFileError(null); }}
+        onClose={() => { clearError(); confirmRun.clearError(); setFieldError(null); setFileError(null); setConfirmError(null); }}
       >
+        {stage === "confirm" ? (
+          <form
+            className="spl-form"
+            noValidate
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              if (company.trim().length < 2) return setConfirmError("company");
+              if (!EMAIL_RE.test(orderEmail.trim())) return setConfirmError("email");
+              setConfirmError(null);
+              confirmRun.run({ kind: "confirm", companyName: company.trim(), email: orderEmail.trim(), referenceAllowed: reference, termsAccepted: true });
+            }}
+          >
+            <div className="spl-dhead">
+              <div>
+                <p className="spl-dstep">{c.step}</p>
+                <h2 className="spl-dtitle" id={`${id}-t`}>{c.title}</h2>
+              </div>
+              {closeIcon}
+            </div>
+            <p className="spl-dtext">{c.intro}</p>
+
+            <section className="spl-csec" aria-labelledby={`${id}-ph`}>
+              <h3 className="spl-ch" id={`${id}-ph`}>{c.price.heading}</h3>
+              <p className="spl-total">{c.price.total}</p>
+              <dl className="spl-prices">
+                {c.price.rows.map((r) => (
+                  <div key={r.label}><dt>{r.label}</dt><dd>{r.value}</dd></div>
+                ))}
+              </dl>
+              <p className="spl-small">{c.price.note}</p>
+            </section>
+
+            <section className="spl-csec" aria-labelledby={`${id}-ch`}>
+              <h3 className="spl-ch" id={`${id}-ch`}>{c.client.heading}</h3>
+              <div className="spl-fieldwrap">
+                <label className="spl-box" htmlFor={`${id}-c`}>
+                  <span className="spl-fieldlabel">{c.client.companyLabel}</span>
+                  <input
+                    id={`${id}-c`} className="spl-field" value={company} maxLength={ORDER_MAX.company} autoComplete="organization" placeholder={c.client.companyPlaceholder}
+                    aria-invalid={confirmError === "company"} onChange={(e) => setCompany(e.target.value)}
+                  />
+                </label>
+                {confirmError === "company" && <p className="spl-fieldhint" role="alert">{c.errors.company}</p>}
+              </div>
+              <div className="spl-fieldwrap">
+                <label className="spl-box" htmlFor={`${id}-ce`}>
+                  <span className="spl-fieldlabel">{c.client.emailLabel}</span>
+                  <input
+                    id={`${id}-ce`} className="spl-field" type="email" value={orderEmail} maxLength={ORDER_MAX.email} autoComplete="email" placeholder={c.client.emailPlaceholder}
+                    aria-invalid={confirmError === "email"} onChange={(e) => setOrderEmail(e.target.value)}
+                  />
+                </label>
+                {confirmError === "email" && <p className="spl-fieldhint" role="alert">{copy.common.errors.email}</p>}
+              </div>
+            </section>
+
+            <section className="spl-csec" aria-labelledby={`${id}-rh`}>
+              <h3 className="spl-ch" id={`${id}-rh`}>{c.reference.heading}</h3>
+              <label className="spl-check">
+                {/* Consent is never pre-ticked. */}
+                <input type="checkbox" checked={reference} onChange={(e) => setReference(e.target.checked)} aria-describedby={`${id}-rn`} />
+                <span>{c.reference.label}</span>
+              </label>
+              <p className="spl-small spl-note" id={`${id}-rn`}>{c.reference.note}</p>
+            </section>
+
+            {/* The offer terms: set apart on their own background, in smaller text. */}
+            <section className="spl-terms" aria-labelledby={`${id}-th`}>
+              <h3 className="spl-ch" id={`${id}-th`}>{c.terms.heading}</h3>
+              <ul>
+                {c.terms.items.map((t) => <li key={t}>{t}</li>)}
+              </ul>
+            </section>
+
+            <label className="spl-check">
+              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+              <span>
+                {c.accept.before}
+                <a href={c.accept.href} target="_blank" rel="noreferrer">{c.accept.link}</a>
+                {c.accept.after}
+              </span>
+            </label>
+            <p className="spl-small">
+              {c.privacy.before}
+              <a href={c.privacy.href} target="_blank" rel="noreferrer">{c.privacy.link}</a>
+              {c.privacy.after}
+            </p>
+
+            {confirmRun.error && <p className="spl-error" role="alert">{confirmRun.error}</p>}
+            <div className="spl-actions">
+              <button type="submit" className="spl-btn spl-btn--go" disabled={!accepted || confirmRun.pending} aria-busy={confirmRun.pending}>
+                {confirmRun.pending ? c.pending : c.submit}<Arrow />
+              </button>
+            </div>
+            <p className="spl-small spl-center">{c.note}</p>
+          </form>
+        ) : (
         <form
           className="spl-form"
           noValidate
@@ -204,10 +327,11 @@ export function OrderAction({
           }}
         >
           <div className="spl-dhead">
-            <h2 className="spl-dtitle" id={`${id}-t`}>{d.title}</h2>
-            <button type="button" className="spl-x" aria-label={copy.common.close} onClick={dialog.close}>
-              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-            </button>
+            <div>
+              <p className="spl-dstep">{d.step}</p>
+              <h2 className="spl-dtitle" id={`${id}-t`}>{d.title}</h2>
+            </div>
+            {closeIcon}
           </div>
           <p className="spl-dtext">{d.intro}</p>
 
@@ -287,6 +411,7 @@ export function OrderAction({
             <button type="submit" className="spl-btn spl-btn--go" disabled={pending || preparing} aria-busy={pending}>{pending ? d.pending : d.submit}</button>
           </div>
         </form>
+        )}
       </dialog>
     </>
   );
