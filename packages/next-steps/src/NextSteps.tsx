@@ -47,6 +47,7 @@ export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: N
               {copy.title.before}
               {"em" in copy.title && <em>{String(copy.title.em)}</em>}
             </h2>
+            <p className="spl-lead">{copy.lead}</p>
             {days !== null && (
               <p className="spl-badge" data-warn={days <= 3}>
                 <span className="spl-dot" aria-hidden="true" />
@@ -56,7 +57,6 @@ export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: N
           </div>
 
           <div className="spl-right">
-            <p className="spl-lead">{copy.lead}</p>
             <div>
               <p className="spl-label spl-label--quiet">{copy.stepsLabel}</p>
               <ol className="spl-steps">
@@ -65,6 +65,12 @@ export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: N
                     <div>
                       <strong>{s.title}</strong>
                       <span>{s.text}</span>
+                      {"included" in s && (
+                        <p className="spl-included">
+                          <b>{s.included.title}</b>
+                          <span>{s.included.text}</span>
+                        </p>
+                      )}
                     </div>
                   </li>
                 ))}

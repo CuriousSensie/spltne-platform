@@ -59,8 +59,12 @@ export const copy = {
   reserve: {
     steps: [
       { title: `Dokončno oblikovanje spletne strani - ${FIRST_PAYMENT_EUR} €`, text: "Skupaj dokončamo dizajn. Sporočite spremembe, dodajte slike, besedila, predloge. Posodobljen predogled vam pošljemo v dveh dneh." },
-      { title: `Izdelava spletne strani in predaja - ${FINAL_PAYMENT_EUR} €`, text: "Spletno stran dokončamo, objavimo in povežemo z vašo domeno." },
-      { title: `Vključeno:`, text: "Do 6 vsebinskih sklopov, prilagoditev vsem napravam, kontaktni obrazec ali gumb za klic, povezave do družbenih omrežij, osnovni SEO, namestitev na domeno. Domena in gostovanje nista vključena." },
+      {
+        title: `Izdelava spletne strani in predaja - ${FINAL_PAYMENT_EUR} €`,
+        text: "Spletno stran dokončamo, objavimo in povežemo z vašo domeno.",
+        // Shown under step 2's text, as part of that step.
+        included: { title: "Vključeno:", text: "Do 6 vsebinskih sklopov, prilagoditev vsem napravam, kontaktni obrazec ali gumb za klic, povezave do družbenih omrežij, osnovni SEO, namestitev na domeno. Domena in gostovanje nista vključena." },
+      },
     ],
     button: `Dokončajmo oblikovanje`,
     sent: `Hvala. Vaše vsebine smo prejeli. Pregledali jih bomo in vam bomo tekom dneva poslali povezavo za naročilo (${FIRST_PAYMENT_EUR} €) ter vas obvestili o nadaljnjih korakih.`,

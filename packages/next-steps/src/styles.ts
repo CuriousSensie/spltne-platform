@@ -44,6 +44,9 @@ html:has(.spl-dialog[open]) { overflow: hidden; }
 .spl-next .spl-steps li::before { content: counter(spl, decimal-leading-zero); padding-top: .35rem; font-size: 11px; font-weight: 500; letter-spacing: .12em; color: rgb(238 243 246 / .4); font-variant-numeric: tabular-nums; }
 .spl-next .spl-steps strong { display: block; font-size: clamp(1.1rem, 1.6vw, 1.35rem); font-weight: 300; line-height: 1.2; letter-spacing: -.025em; color: var(--foam); }
 .spl-next .spl-steps span { display: block; max-width: 52ch; margin-top: .35rem; font-size: 15px; line-height: 1.45; color: rgb(238 243 246 / .58); }
+.spl-next .spl-included { margin: .9rem 0 0; }
+.spl-next .spl-included b { display: block; font-size: 15px; font-weight: 500; color: var(--foam); }
+.spl-next .spl-included span { margin-top: .2rem; }
 .spl-next .spl-primary { display: grid; gap: 1rem; justify-items: start; }
 /* The quiet way out: a hairline, the access note, and a coral outlined pill */
 .spl-next .spl-exit { display: grid; gap: 1.25rem; padding-top: 1.75rem; border-top: 1px solid rgb(238 243 246 / .12); }
