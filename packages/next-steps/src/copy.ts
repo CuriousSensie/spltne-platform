@@ -26,7 +26,7 @@ export function daysPhrase(days: number): string {
 
 export const copy = {
   label: "Kako naprej?",
-  title: { before: "Vaša stran je pripravljena." },
+  title: { before: "Vaša stran je pripravljena" },
   lead: "Pri pripravi predloge smo izhajali iz vaše obstoječe spletne strani. Predogled je dostopen samo vam prek osebnega gesla in vas k ničemur ne zavezuje. Če vam je všeč, jo skupaj dokončamo. Če ne, jo izbrišemo.",
   stepsLabel: "Če vam je všeč",
   sectionAria: "Naslednji koraki za vaš predogled",
@@ -52,6 +52,7 @@ export const copy = {
     steps: [
       { title: `Dokončno oblikovanje spletne strani - 59 €`, text: "Skupaj dokončamo dizajn. Sporočite spremembe, dodajte slike, besedila, predloge. Posodobljen predogled vam pošljemo v dveh dneh." },
       { title: `Izdelava spletne strani in predaja - 200 €`, text: "Spletno stran dokončamo, objavimo in povežemo z vašo domeno." },
+      { title: `Vključeno:`, text: "Do 6 vsebinskih sklopov, prilagoditev vsem napravam, kontaktni obrazec ali gumb za klic, povezave do družbenih omrežij, osnovni SEO, namestitev na domeno. Domena in gostovanje nista vključena." },
     ],
     button: `Dokončajmo oblikovanje`,
     sent: "Hvala. Vaše vsebine smo prejeli. Pregledali jih bomo in vam bomo tekom dneva poslali povezavo za naročilo (59 €) ter vas obvestili o nadaljnjih korakih.",
