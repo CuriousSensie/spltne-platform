@@ -12,7 +12,7 @@ spletne.com (../site)      app.spletne.com (apps/admin)          <slug>.spletne.
 |---|---|
 | `packages/guard` | `proxy.ts` factory + password gate: nothing is served before login (pages, `_next/static`, assets, server actions), host-bound signed sessions, noindex/no-store headers, deny-all `robots.txt` naming AI crawlers, Turnstile hook |
 | `packages/content` | `defineContent` (zod → JSON Schema for the admin form), `resolveContent`, content client, JSX hard-coded-text linter |
-| `packages/next-steps` | the block under every site's footer: days left, the offer, an order button (spletne.com form) and a "Delete preview" pop-up; same copy on every preview (`copy.ts`); delete posts to the admin |
+| `packages/next-steps` | the block under every site's footer: days left, the offer, an order form with attachments and a "Delete" pop-up; same copy on every preview (`copy.ts`); both post to the admin |
 | `apps/admin` | Mongo-backed control plane: password verify, code resolve, content API, partner UI (sites, access, text editor, publish); emails via Resend |
 | `templates/scaffold` | what every new site starts from |
 | `tools/cli` | `spletne new-site / sync-schema / lint / teardown / create-admin` |
@@ -42,7 +42,7 @@ A preview has a single client code: its 6-character password. Typing it in the b
 - **Existing previews** keep their old random code until you run `spletne sync-codes` (dry run) and `spletne sync-codes --apply` after deploying the admin; previews without a stored password copy need "Set password" once.
 
 ## Client requests
-A client's Delete / Reserve click is stored in the admin (home page "Needs attention", and on the site's page) and mailed to `NOTIFY_EMAIL` via Resend. Delete revokes access at once (password, code, open sessions); within 24 h run `spletne teardown <slug> --yes` (also blanks the client's name and email and drops their requests; remove the client's assets from git history and the request emails from the inbox by hand). Orders come through the spletne.com form and end at the 59 € Stripe payment link.
+A client's Delete click or order form is stored in the admin (home page "Needs attention", and on the site's page) and mailed to `NOTIFY_EMAIL` via Resend. Delete revokes access at once (password, code, open sessions); within 24 h run `spletne teardown <slug> --yes` (also blanks the client's name and email and drops their requests; remove the client's assets from git history and the request emails from the inbox by hand). Orders: the preview's order form mails us the client's files (only their names are stored); after review the partner sends the order link from the admin ("Order" card), which opens "Potrditev naročila" on spletne.com (`/narocilo`), records the confirmation (`/api/orders`) and ends at the 59 € Stripe payment link. The preview's days start when the client password is set. Client sites carry no legal links or pages until the client supplies them.
 
 ## Lifecycle (manual)
 A preview locks itself at its expiry date (login is refused, sessions end), no job needed. The partner extends it by any number of days (1-365) or disables it in the admin; a preview that had ended (ran out, disabled, or deleted by the client) is re-enabled for the typed number of days from now, never "what was left + days". To remove a site for good: `spletne teardown <slug> --yes` (deletes the Vercel project, marks it deleted, removes the folder).
