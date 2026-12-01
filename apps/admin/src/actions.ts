@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { adminCookieName, requireAdmin, secureCookies, signAdminSession } from "@/lib/admin-session";
 import { normalizePassword, verifyPasswordHash, dummyPasswordCheck } from "@/lib/crypto";
+import { conformToSchema, type JsonSchema } from "@/lib/content-model";
 import { validateAgainstSchema } from "@/lib/content-validate";
 import { notifySite } from "@/lib/revalidate";
 import { getDeps, requireEnv } from "@/lib/runtime";
@@ -124,7 +125,7 @@ export async function saveContentDraft(slug: string, values: unknown): Promise<F
   const deps = await getDeps();
   const content = await deps.store.getContent(slug);
   if (!content) return { ok: false, message: "The content has not been synced from the site yet." };
-  const checked = validateAgainstSchema(content.schemaJson, values);
+  const checked = validateAgainstSchema(content.schemaJson, conformToSchema(content.schemaJson as JsonSchema, values, content.defaults));
   if (!checked.ok) return { ok: false, message: checked.error };
   await saveDraft(deps, slug, checked.values, admin);
   return { ok: true, message: "Draft saved." };
@@ -136,7 +137,7 @@ export async function publishContent(slug: string, values: unknown): Promise<For
   const site = await deps.store.getSiteBySlug(slug);
   const content = await deps.store.getContent(slug);
   if (!site || !content) return { ok: false, message: "Site or content not found." };
-  const checked = validateAgainstSchema(content.schemaJson, values);
+  const checked = validateAgainstSchema(content.schemaJson, conformToSchema(content.schemaJson as JsonSchema, values, content.defaults));
   if (!checked.ok) return { ok: false, message: checked.error };
   await saveDraft(deps, slug, checked.values, admin);
   await publish(deps, slug, admin);
