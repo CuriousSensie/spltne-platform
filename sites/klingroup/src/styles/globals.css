@@ -380,7 +380,8 @@ button {
     display: flex;
   }
 }
-.nav a {
+.nav a,
+.nav__static {
   position: relative;
   text-decoration: none;
   font-weight: 500;
@@ -501,7 +502,8 @@ button {
   display: flex;
   flex-direction: column;
 }
-.menu__nav a {
+.menu__nav a,
+.menu__nav .nav__static {
   display: flex;
   align-items: baseline;
   gap: 1rem;
@@ -513,7 +515,8 @@ button {
   padding-block: 0.7rem;
   border-bottom: 1px solid var(--rule-on-band);
 }
-.menu__nav a span {
+.menu__nav a span,
+.menu__nav .nav__static span {
   font-family: var(--ff-text);
   font-size: 0.75rem;
   letter-spacing: 0.12em;

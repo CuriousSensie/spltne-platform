@@ -14,6 +14,8 @@ export const coreShape = {
   }),
   nav: section("Navigation & chrome", {
     services: text("Link: services", { max: 40 }),
+    daily: text("Link: daily cleaning", { max: 40 }),
+    general: text("Link: general cleaning", { max: 40 }),
     references: text("Link: references", { max: 40 }),
     about: text("Link: about", { max: 40 }),
     careers: text("Link: careers", { max: 40 }),
@@ -94,6 +96,8 @@ export const coreDefaults = {
   },
   nav: {
     services: "Storitve",
+    daily: "Dnevno čiščenje",
+    general: "Generalna čiščenja",
     references: "Reference",
     about: "O nas",
     careers: "Zaposlitev",
@@ -142,7 +146,7 @@ export const coreDefaults = {
     stairGlass: "Stopnišče s stekleno ograjo ob beli steni",
     schoolHall: "Svetel šolski hodnik s sijočimi tlemi",
     parquetLight: "Svetloba na lesenem parketu",
-    glassFacade: "Steklena fasada v jasnem nebu",
+    glassFacade: "Trije čistilci na vrveh umivajo stekleno fasado poslovne stavbe",
     glassCorner: "Vogal stavbe s steklenimi površinami",
     glassEntrance: "Ukrivljen steklen vhod poslovne stavbe",
     lobby: "Urejen vhodni prostor poslovne stavbe z dvigali",

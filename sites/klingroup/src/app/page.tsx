@@ -1,7 +1,5 @@
 import Link from "next/link";
 import { Btn } from "@/components/Btn";
-import { CtaBand } from "@/components/CtaBand";
-import { Faq } from "@/components/Faq";
 import { HeroArt } from "@/components/HeroArt";
 import type { IlloKind } from "@/components/Illustration";
 import { Method } from "@/components/Method";
@@ -26,7 +24,7 @@ const METHOD_ILLO: readonly IlloKind[] = ["window", "desk", "floor", "stairs"];
 
 export default async function HomePage() {
   const t = await getContent();
-  const { hero, proof, manifesto, services, audience, mapTeaser, method, values, careers, faq, cta, contact, referencesPage, media } = t;
+  const { hero, proof, manifesto, services, audience, mapTeaser, method, values, contact, referencesPage, media } = t;
 
   return (
     <>
@@ -41,8 +39,7 @@ export default async function HomePage() {
               {hero.lead}
             </p>
             <div className="hero__actions hero-in" style={{ ["--i" as string]: 3 }}>
-              <Btn href={`${ROUTES.contact}#ogled`}>{hero.primary}</Btn>
-              <Btn href={`tel:${contact.phoneTel}`} variant="ghost" arrow={false}>
+              <Btn href={`tel:${contact.phoneTel}`}>
                 {hero.secondary} {contact.phoneDisplay}
               </Btn>
             </div>
@@ -84,14 +81,6 @@ export default async function HomePage() {
                 <li key={f}>{f}</li>
               ))}
             </ul>
-            <p className="rv" style={{ marginTop: "2rem" }}>
-              <Link className="link-arrow" href={ROUTES.about}>
-                {manifesto.more}
-                <span className="btn__arrow" aria-hidden="true">
-                  →
-                </span>
-              </Link>
-            </p>
           </div>
         </div>
       </section>
@@ -213,27 +202,6 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="section surface" aria-labelledby="careers-title">
-        <div className="container split split--careers">
-          <div>
-            <p className="eyebrow rv">{careers.eyebrow}</p>
-            <h2 id="careers-title" className="display t-h2 rv" style={{ marginTop: "1.25rem" }}>
-              <Title value={careers.title} />
-            </h2>
-            <p className="prose rv" style={{ marginTop: "1.5rem" }}>
-              {careers.body}
-            </p>
-            <p className="rv" style={{ marginTop: "2rem" }}>
-              <Btn href={ROUTES.careers}>{careers.link}</Btn>
-            </p>
-          </div>
-          <Photo name="office" alt={media.office} ratio="16 / 10" sizes="(min-width: 960px) 55vw, 92vw" position="35% 50%" />
-        </div>
-      </section>
-
-      <Faq faq={faq} />
-
-      <CtaBand contact={contact} eyebrow={cta.eyebrow} title={cta.title} primary={cta.primary} note={cta.note} />
     </>
   );
 }

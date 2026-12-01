@@ -56,7 +56,7 @@ Swap in `src/lib/images.ts` + `src/assets/`; alt texts are in content `media`.
 | stair-glass | 2l2EslhTaOM |
 | school-hall | yRqSdeq9_gg |
 | parquet-light | qfY3j-32uMI |
-| glass-facade | Nw3ddCwbUKg |
+| glass-facade | Rcsa_Rg77Tc (man-cleaning-white-building; resized to 2000px) |
 | glass-corner | twYDU18G_Nk |
 | glass-entrance | ecsdmLX6dYs |
 | lobby | 713E0LsFGz0 |

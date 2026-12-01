@@ -22,14 +22,12 @@ export function Header({ nav, contact, brand }: Props) {
   const openerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const links = [
-    { href: ROUTES.services, label: nav.services },
+  // Pages other than references are not reachable in this preview: shown as plain text, no link.
+  const links: { href?: string; label: string }[] = [
     { href: ROUTES.references, label: nav.references },
-    { href: ROUTES.about, label: nav.about },
-    { href: ROUTES.careers, label: nav.careers },
-    { href: ROUTES.contact, label: nav.contact },
+    { label: nav.about },
+    { label: nav.contact },
   ];
-  const quoteHref = `${ROUTES.contact}#ogled`;
   const isCurrent = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
 
   useEffect(() => {
@@ -107,19 +105,22 @@ export function Header({ nav, contact, brand }: Props) {
         <div className="container site-header__in">
           {logo}
           <nav className="nav" aria-label={nav.mainNav}>
-            {links.map((l) => (
-              <Link key={l.href} href={l.href} aria-current={isCurrent(l.href) ? "page" : undefined}>
-                {l.label}
-              </Link>
-            ))}
+            {links.map((l) =>
+              l.href ? (
+                <Link key={l.label} href={l.href} aria-current={isCurrent(l.href) ? "page" : undefined}>
+                  {l.label}
+                </Link>
+              ) : (
+                <span key={l.label} className="nav__static">
+                  {l.label}
+                </span>
+              ),
+            )}
           </nav>
           <div className="site-header__cta">
-            <a className="phone-link" href={`tel:${contact.phoneTel}`} onClick={() => track("tel_click")}>
+            <a className="btn" href={`tel:${contact.phoneTel}`} onClick={() => track("tel_click")}>
               {contact.phoneDisplay}
             </a>
-            <Link className="btn" href={quoteHref}>
-              {nav.quote}
-            </Link>
           </div>
           <button ref={openerRef} type="button" className="menu-btn" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(true)}>
             <span className="menu-btn__bars" aria-hidden="true" />
@@ -137,12 +138,19 @@ export function Header({ nav, contact, brand }: Props) {
           </button>
         </div>
         <nav className="menu__nav" aria-label={nav.mobileNav}>
-          {links.map((l, i) => (
-            <Link key={l.href} href={l.href} onClick={() => setOpen(false)} tabIndex={open ? 0 : -1}>
-              <span>{String(i + 1).padStart(2, "0")}</span>
-              {l.label}
-            </Link>
-          ))}
+          {links.map((l, i) =>
+            l.href ? (
+              <Link key={l.label} href={l.href} onClick={() => setOpen(false)} tabIndex={open ? 0 : -1}>
+                <span>{String(i + 1).padStart(2, "0")}</span>
+                {l.label}
+              </Link>
+            ) : (
+              <span key={l.label} className="nav__static">
+                <span>{String(i + 1).padStart(2, "0")}</span>
+                {l.label}
+              </span>
+            ),
+          )}
         </nav>
         <div className="menu__foot">
           <a href={`tel:${contact.phoneTel}`} tabIndex={open ? 0 : -1} onClick={() => track("tel_click")}>
@@ -161,7 +169,6 @@ export function Header({ nav, contact, brand }: Props) {
         <a href={`tel:${contact.phoneTel}`} onClick={() => track("tel_click")}>
           {nav.callShort}
         </a>
-        <Link href={quoteHref}>{nav.quoteShort}</Link>
       </nav>
     </>
   );

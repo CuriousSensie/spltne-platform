@@ -1,18 +1,17 @@
 import { Btn } from "@/components/Btn";
 import { Title } from "@/components/Title";
-import { ROUTES } from "@/lib/site";
 import type { Content, TitleValue } from "@/lib/types";
 
 interface Props {
   contact: Content["contact"];
   eyebrow?: string;
   title: TitleValue;
-  primary: string;
+  primary?: string;
   note?: string;
 }
 
 /** Dark closing band: one headline, the free-visit button and the phone number. */
-export function CtaBand({ contact, eyebrow, title, primary, note }: Props) {
+export function CtaBand({ contact, eyebrow, title, note }: Props) {
   return (
     <section className="cta band" aria-labelledby="cta-title">
       <div className="container cta__grid">
@@ -22,7 +21,7 @@ export function CtaBand({ contact, eyebrow, title, primary, note }: Props) {
             <Title value={title} />
           </h2>
           <div className="cta__actions rv" style={{ ["--i" as string]: 2 }}>
-            <Btn href={`${ROUTES.contact}#ogled`}>{primary}</Btn>
+            <Btn href={`tel:${contact.phoneTel}`}>{contact.callPrefix} {contact.phoneDisplay}</Btn>
           </div>
           {note ? <p className="small rv" style={{ marginTop: "1.25rem" }}>{note}</p> : null}
         </div>

@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { HIDDEN_PAGES } from "@/lib/site";
 import type { Metadata } from "next";
 import { CtaBand } from "@/components/CtaBand";
 import { PageHead } from "@/components/PageHead";
@@ -11,6 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AboutPage() {
+  if (HIDDEN_PAGES) notFound();
   const t = await getContent();
   const a = t.about;
   const { contact: c, media } = t;

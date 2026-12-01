@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { HIDDEN_PAGES } from "@/lib/site";
 import type { Metadata } from "next";
 import { ApplyForm } from "@/components/ApplyForm";
 import { JobCard } from "@/components/JobCard";
@@ -14,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function CareersPage() {
+  if (HIDDEN_PAGES) notFound();
   const t = await getContent();
   const p = t.careersPage;
   return (

@@ -16,9 +16,6 @@ export default async function NotFound() {
         </p>
         <div className="hero__actions">
           <Btn href={ROUTES.home}>{t.notFound.home}</Btn>
-          <Btn href={ROUTES.contact} variant="ghost">
-            {t.notFound.contact}
-          </Btn>
         </div>
       </div>
     </section>

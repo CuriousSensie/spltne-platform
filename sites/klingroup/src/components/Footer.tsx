@@ -23,19 +23,13 @@ export function Footer({ t }: { t: Content }) {
             <h2>{footer.navTitle}</h2>
             <ul>
               <li>
-                <Link href={ROUTES.services}>{nav.services}</Link>
-              </li>
-              <li>
                 <Link href={ROUTES.references}>{nav.references}</Link>
               </li>
               <li>
-                <Link href={ROUTES.about}>{nav.about}</Link>
+                <Link href={ROUTES.daily}>{nav.daily}</Link>
               </li>
               <li>
-                <Link href={ROUTES.careers}>{nav.careers}</Link>
-              </li>
-              <li>
-                <Link href={ROUTES.contact}>{nav.contact}</Link>
+                <Link href={ROUTES.general}>{nav.general}</Link>
               </li>
             </ul>
           </div>

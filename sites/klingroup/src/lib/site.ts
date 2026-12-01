@@ -10,6 +10,9 @@ export const ROUTES = {
   contact: "/kontakt",
 } as const;
 
+/** Pages kept out of the preview for now (they 404). Set to false to reopen them; the page code is intact. */
+export const HIDDEN_PAGES = true;
+
 export type Audience = "stanovanjska" | "pisarne" | "sola" | "industrija" | "trgovina" | "drugo";
 
 /** Anchors on the two service pages (ids are part of the URL, so they stay stable). */
