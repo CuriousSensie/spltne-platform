@@ -1,0 +1,126 @@
+import { list, section, text, title } from "@spletne/content";
+
+/** Editable text for the work-order builder (inquiry section). Option ids live in lib/site.ts, in the same order. */
+export const formShape = {
+  inquiry: section("Inquiry: work-order builder", {
+    eyebrow: text("Eyebrow", { max: 30 }),
+    title: title("Heading"),
+    intro: text("Intro", { multiline: true, max: 220 }),
+    spaceLegend: text("Group 1: legend", { max: 40 }),
+    space: list(
+      "Group 1: options (order: business, home, stairs, new build)",
+      section("Option", { label: text("Label", { max: 50 }) }),
+      4,
+    ),
+    kindLegend: text("Group 2: legend", { max: 40 }),
+    kind: list(
+      "Group 2: options (order: regular, general, unsure)",
+      section("Option", { label: text("Label", { max: 50 }) }),
+      3,
+    ),
+    freqLegend: text("Group 3: legend", { max: 40 }),
+    freq: list(
+      "Group 3: options (order: daily, several times a week, weekly, monthly, by agreement)",
+      section("Option", { label: text("Label", { max: 40 }) }),
+      5,
+    ),
+    fields: section("Text fields", {
+      place: text("Place: label", { max: 40 }),
+      placePlaceholder: text("Place: placeholder", { max: 40 }),
+      name: text("Name: label", { max: 40 }),
+      phone: text("Phone: label", { max: 40 }),
+      company: text("Company: label", { max: 40 }),
+      note: text("Message: label", { max: 40 }),
+    }),
+    sheet: section("Work order sheet", {
+      title: text("Title", { max: 30 }),
+      client: text("Line: client", { max: 30 }),
+      object: text("Line: premises", { max: 30 }),
+      kind: text("Line: kind of cleaning", { max: 30 }),
+      freq: text("Line: frequency", { max: 30 }),
+      place: text("Line: place", { max: 30 }),
+      phone: text("Line: phone", { max: 30 }),
+      note: text("Line: note", { max: 30 }),
+      empty: text("Empty value", { max: 4 }),
+      sign: text("Signature label", { max: 30 }),
+      stamp: text("Stamp", { max: 30 }),
+    }),
+    send: text("Send button", { max: 30 }),
+    sendHint: text("Send hint", { max: 140 }),
+    callAlt: text("Phone link lead-in", { max: 40 }),
+    reset: text("Reset button", { max: 30 }),
+    errors: section("Error messages", {
+      space: text("Missing premises", { max: 90 }),
+      kind: text("Missing kind", { max: 90 }),
+      contact: text("Missing name and phone", { max: 90 }),
+    }),
+    mail: section("E-mail template", {
+      subject: text("Subject", { max: 70 }),
+      greeting: text("Greeting", { max: 70 }),
+      intro: text("Intro line", { max: 70 }),
+      signoff: text("Sign-off", { max: 70 }),
+    }),
+  }),
+};
+
+export const formDefaults = {
+  inquiry: {
+    eyebrow: "Povpraševanje",
+    title: { before: "Povejte, kaj potrebujete. ", em: "Ponudbo pripravimo mi", after: "." },
+    intro:
+      "Povpraševanje je neobvezujoče. Sestavite delovni nalog in ga pošljite po e-pošti ali nas pokličite. Odgovorimo v najkrajšem možnem času.",
+    spaceLegend: "Kaj naj očistimo?",
+    space: [
+      { label: "Poslovne prostore" },
+      { label: "Stanovanje ali hišo" },
+      { label: "Stopnišče" },
+      { label: "Novogradnjo ali prenovljen objekt" },
+    ],
+    kindLegend: "Vrsta čiščenja",
+    kind: [{ label: "Redno čiščenje" }, { label: "Generalno čiščenje (enkratno)" }, { label: "Še ne vem, svetujte mi" }],
+    freqLegend: "Kako pogosto?",
+    freq: [
+      { label: "Dnevno" },
+      { label: "Večkrat tedensko" },
+      { label: "Tedensko" },
+      { label: "Mesečno" },
+      { label: "Po dogovoru" },
+    ],
+    fields: {
+      place: "Kraj objekta",
+      placePlaceholder: "npr. Novo mesto",
+      name: "Ime in priimek",
+      phone: "Telefon",
+      company: "Podjetje (neobvezno)",
+      note: "Sporočilo (neobvezno)",
+    },
+    sheet: {
+      title: "Delovni nalog",
+      client: "Naročnik",
+      object: "Objekt",
+      kind: "Vrsta čiščenja",
+      freq: "Pogostost",
+      place: "Kraj",
+      phone: "Telefon",
+      note: "Opomba",
+      empty: "—",
+      sign: "Podpis naročnika",
+      stamp: "Pripravljeno",
+    },
+    send: "Pošlji po e-pošti",
+    sendHint: "Odprl se bo vaš e-poštni program z izpolnjenim sporočilom.",
+    callAlt: "Raje pokličete?",
+    reset: "Počisti nalog",
+    errors: {
+      space: "Izberite vrsto prostora.",
+      kind: "Izberite vrsto čiščenja.",
+      contact: "Vpišite ime ali telefon, da vas lahko pokličemo.",
+    },
+    mail: {
+      subject: "Povpraševanje za čiščenje",
+      greeting: "Spoštovani,",
+      intro: "želim ponudbo za čiščenje.",
+      signoff: "Lep pozdrav",
+    },
+  },
+};

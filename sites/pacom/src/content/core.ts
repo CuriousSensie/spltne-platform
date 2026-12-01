@@ -1,0 +1,125 @@
+import { list, section, text } from "@spletne/content";
+
+/** Editable text for the shared chrome: meta, brand, navigation, contact details, footer, 404. */
+export const coreShape = {
+  meta: section("Search engines & browser tab", {
+    title: text("Tab title", { max: 70 }),
+    description: text("Description", { multiline: true, max: 170 }),
+  }),
+  brand: section("Brand", {
+    logoAlt: text("Logo alt text", { max: 80 }),
+  }),
+  nav: section("Navigation and chrome", {
+    skip: text("Skip link", { max: 40 }),
+    main: text("Main navigation aria-label", { max: 40 }),
+    mobile: text("Mobile navigation aria-label", { max: 40 }),
+    bar: text("Mobile quick actions aria-label", { max: 40 }),
+    menu: text("Menu button text", { max: 20 }),
+    menuOpen: text("Open menu label", { max: 40 }),
+    menuClose: text("Close menu label", { max: 40 }),
+    home: text("Logo link label", { max: 60 }),
+    items: list(
+      "Links (label and anchor on the page)",
+      section("Link", { label: text("Label", { max: 30 }), anchor: text("Anchor (no #)", { max: 30 }) }),
+      6,
+    ),
+    cta: text("Button: request a quote", { max: 30 }),
+    call: text("Phone link aria-label", { max: 60 }),
+    barCall: text("Mobile bar: call", { max: 30 }),
+  }),
+  contact: section("Contact details (used everywhere; the form e-mail goes to this address)", {
+    street: text("Street", { max: 60 }),
+    city: text("Postcode and city", { max: 40 }),
+    unit: text("Business unit", { max: 60 }),
+    phoneDisplay: text("Phone (display)", { max: 30 }),
+    phoneTel: text("Phone (tel: digits, with +386)", { max: 30 }),
+    email: text("E-mail (display and form recipient; confirm with client)", { max: 80 }),
+    person: text("Contact person", { max: 80 }),
+    facebookLabel: text("Facebook link label", { max: 30 }),
+    facebookUrl: text("Facebook URL", { max: 200 }),
+    card: section("Contact card", {
+      title: text("Title", { max: 40 }),
+      address: text("Label: address", { max: 30 }),
+      unit: text("Label: business unit", { max: 30 }),
+      phone: text("Label: phone", { max: 30 }),
+      email: text("Label: e-mail", { max: 30 }),
+      person: text("Label: contact person", { max: 30 }),
+    }),
+  }),
+  footer: section("Footer", {
+    company: text("Company", { max: 60 }),
+    address: text("Address line", { max: 100 }),
+    unit: text("Business unit line", { max: 100 }),
+    registry: text("Registry line", { max: 100 }),
+    navTitle: text("Column: links", { max: 30 }),
+    contactTitle: text("Column: contact", { max: 30 }),
+    copy: text("Copyright line", { max: 80 }),
+  }),
+  notFound: section("404 page", {
+    title: text("Title", { max: 80 }),
+    body: text("Body", { max: 160 }),
+    link: text("Link", { max: 50 }),
+  }),
+};
+
+export const coreDefaults = {
+  meta: {
+    title: "Pacom – čistilni servis v Novem mestu od leta 1990",
+    description:
+      "Redno in generalno čiščenje poslovnih prostorov, stopnišč, stanovanj in novogradenj v Novem mestu. Dogovor, ki velja, in plačilo po opravljenem delu.",
+  },
+  brand: { logoAlt: "Pacom d.o.o., čistilni servis" },
+  nav: {
+    skip: "Preskoči na vsebino",
+    main: "Glavna navigacija",
+    mobile: "Mobilna navigacija",
+    bar: "Hitra dejanja",
+    menu: "Meni",
+    menuOpen: "Odpri meni",
+    menuClose: "Zapri meni",
+    home: "Pacom, na začetek strani",
+    items: [
+      { label: "Storitve", anchor: "storitve" },
+      { label: "Način dela", anchor: "nacin-dela" },
+      { label: "Reference", anchor: "zaupanje" },
+      { label: "Ekipa", anchor: "ekipa" },
+      { label: "Kontakt", anchor: "povprasevanje" },
+    ],
+    cta: "Želim ponudbo",
+    call: "Pokličite 051 421 837",
+    barCall: "Pokliči",
+  },
+  contact: {
+    street: "Cankarjeva ulica 9",
+    city: "8000 Novo mesto",
+    unit: "Šmihel 20, Novo mesto",
+    phoneDisplay: "051 421 837",
+    phoneTel: "+38651421837",
+    email: "info@pacom.si",
+    person: "Sabina Pavlin, organizatorka dela",
+    facebookLabel: "Facebook",
+    facebookUrl: "https://www.facebook.com/PACOMcistilniservis/",
+    card: {
+      title: "Pacom d.o.o.",
+      address: "Naslov",
+      unit: "Poslovna enota",
+      phone: "Telefon",
+      email: "E-pošta",
+      person: "Kontaktna oseba",
+    },
+  },
+  footer: {
+    company: "Pacom d.o.o.",
+    address: "Cankarjeva ulica 9, 8000 Novo mesto",
+    unit: "Poslovna enota: Šmihel 20, Novo mesto",
+    registry: "Matična št. 5439752000 · ID za DDV SI74443151",
+    navTitle: "Na strani",
+    contactTitle: "Kontakt",
+    copy: "© 2026 Pacom d.o.o.",
+  },
+  notFound: {
+    title: "Te strani ni",
+    body: "Vrnite se na začetno stran.",
+    link: "Na začetek",
+  },
+};
