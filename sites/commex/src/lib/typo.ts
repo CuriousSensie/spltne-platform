@@ -7,8 +7,8 @@ const PLAIN_KEYS = new Set(["mailSubject", "mailSubjectEquipment", "mapUrl", "em
  */
 export function nb(value: string): string {
   return value
-    .replace(/(^|[\s(„])([ksvzoiuaKSVZOIUA])\s(?=\S)/gu, "$1$2 ")
-    .replace(/(\d)\s(?=(?:m²|m³|m|cm|mm|kg|l|%|°C|bar|let|M€)(?![\p{L}\d]))/gu, "$1 ");
+    .replace(/(^|[\s(„])([ksvzoiuaKSVZOIUA])\s(?=\S)/gu, "$1$2\u00a0")
+    .replace(/(\d)\s(?=(?:m²|m³|m|metrov|cm|mm|kg|l|%|°C|bar|let|M€)(?![\p{L}\d]))/gu, "$1\u00a0");
 }
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
