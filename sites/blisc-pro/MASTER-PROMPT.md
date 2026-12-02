@@ -179,6 +179,7 @@ Surface mapping: hero `navy-900` with a static radial vignette (navy-800 top-lef
 Orange rules: text on paper uses `--orange-text`; on navy uses `--orange-500`; fills and glints may use `--orange-500` on either; never put orange text on paper.
 
 ### 4.4 Typography (two OFL families, self-hosted)
+- **Headline and text size cap (platform rule, overrides any larger value in this prompt):** h1 max 64px, h2 max 40px, h3 max 28px at any viewport; lead and body text 16-18px, never above 18px. A hero headline takes at most about 3 lines at 1280px. Fluid `clamp()` values must respect these maxima. No oversized display type, except purely decorative glyphs.
 - **Display / headings / wordmark:** **Bricolage Grotesque** (variable, wght 200–800; OFL-1.1). Characterful grotesque with ink traps, close to the logo's heavy sans. Use 760 for h1, 720 for h2, 650 for h3, 800 for wordmark and numerals. Letter-spacing -0.025em at display sizes, -0.01em at h3. No italics (the face has none): `em` inside titles renders **upright, in orange** (`font-style: normal; color: var(--orange-500)` on navy, `var(--orange-text)` on paper).
 - **Text:** **Albert Sans** (variable, wght 100–900; OFL-1.1). Calm, legible, with proper Central European glyphs. Body 400/17 px, line-height 1.6; emphasis 600; eyebrows 600 uppercase, letter-spacing 0.18em, `--fs-eyebrow`; buttons 600.
 - **Eyebrows are caps; headings are sentence case. No all-caps headlines.** Slovene hyphenation: `hyphens: manual`; long compounds are already short in the copy.

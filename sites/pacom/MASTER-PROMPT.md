@@ -157,11 +157,12 @@ Four hues: blue-slate neutrals (ink, slate, muted), violet (iris, lilac), pen bl
 - **Text/UI: Schibsted Grotesk Variable**, weights 400-800. `@fontsource-variable/schibsted-grotesk@5.3.0`. Files: `files/schibsted-grotesk-latin-wght-normal.woff2` and `files/schibsted-grotesk-latin-ext-wght-normal.woff2`.
 - **Č, Š, Ž are NOT in the `latin` file** (U+010C, U+0160, U+017D live in `latin-ext`, verified 2026-12-02). Each family needs both files. Copy the technique from `sites/klingroup/src/lib/fonts.ts` (read-only reference): four `localFont()` instances (`displayLatin`, `displayExt`, `textLatin`, `textExt`), each with `variable: "--ff-…"`, `display: "swap"`, `adjustFontFallback: false`, `preload: true`, and a CSS stack `font-family: var(--ff-display-latin), var(--ff-display-ext), Georgia, serif;` (text: `var(--ff-text-latin), var(--ff-text-ext), system-ui, sans-serif`) so č š ž fall through glyph by glyph. Young Serif has no italic and no bold: set `font-synthesis: none` on display text; the `em` in titles is NOT italic (`font-style: normal`), it is `--iris-700` with a `--lilac` underline (`text-decoration-thickness: .12em; text-underline-offset: .14em`); on dark `--lilac-200`.
 - Where to get the files: `npm pack @fontsource/young-serif@5.3.0 @fontsource-variable/schibsted-grotesk@5.3.0` in a temp dir (not in the site) and copy the four woff2 into `src/fonts/`. Do not add either package as a dependency, do not link Google Fonts.
+- **Headline and text size cap (platform rule, overrides any larger value in this prompt):** h1 max 64px, h2 max 40px, h3 max 28px at any viewport; lead and body text 16-18px, never above 18px. A hero headline takes at most about 3 lines at 1280px. Fluid `clamp()` values must respect these maxima. No oversized display type, except purely decorative glyphs.
 - **Scale (fluid):**
-  - `--fs-display: clamp(2.75rem, 1.25rem + 6vw, 6rem)` / lh 1.0 / ls -0.015em (hero h1 only)
-  - `--fs-h2: clamp(2.1rem, 1.3rem + 2.8vw, 3.6rem)` / lh 1.05
+  - `--fs-display: clamp(2.25rem, 1rem + 3.4vw, 4rem)` / lh 1.0 / ls -0.015em (hero h1 only)
+  - `--fs-h2: clamp(1.75rem, 1.25rem + 1.6vw, 2.5rem)` / lh 1.05
   - `--fs-h3: clamp(1.3rem, 1.15rem + .7vw, 1.75rem)` / lh 1.2, Schibsted 650
-  - `--fs-lead: clamp(1.125rem, 1.05rem + .35vw, 1.35rem)` / lh 1.5
+  - `--fs-lead: 1.125rem` / lh 1.5
   - `--fs-body: 1.0625rem` / lh 1.62 (17px, never below 16 on mobile)
   - `--fs-small: .875rem` / lh 1.5
   - eyebrow: `.78rem`, Schibsted 650, `letter-spacing: .14em`, uppercase, color `--slate`; preceded by a 28px `--rule-2` line

@@ -119,6 +119,7 @@ Logo yellow measured from pixels: **#FFE700**; site red #DA261C; site blue #0F1C
 Rules: yellow only for fills/bands/markers (text on yellow is always `--ink`); red never as text on yellow (3.9:1) and never on navy except `--red-on-dark`; blue text only on paper/white. Dark band rule lines: `rgb(244 245 248 / .22)`. Max one accent per component.
 
 ### 4.4 Typography (two faces, OFL, self-hosted, č š ž verified in the latin-ext files)
+- **Headline and text size cap (platform rule, overrides any larger value in this prompt):** h1 max 64px, h2 max 40px, h3 max 28px at any viewport; lead and body text 16-18px, never above 18px. A hero headline takes at most about 3 lines at 1280px. Fluid `clamp()` values must respect these maxima. No oversized display type, except purely decorative glyphs.
 - **Display / labels: Archivo Variable** (`@fontsource-variable/archivo`, axes **wght 100–900 + wdth 62–125**). Headlines at `wdth` 72–80, weight 780–820 (condensed signage); labels/eyebrows at `wdth` 118, weight 650, tracking .14em, uppercase (labels only). Drive width with `font-variation-settings: "wdth" 76` (works regardless of the @font-face descriptor); also pass `declarations: [{ prop: "font-stretch", value: "62% 125%" }]` to `next/font/local`.
 - **Text: Atkinson Hyperlegible Next Variable** (`@fontsource-variable/atkinson-hyperlegible-next`, wght 200–800, normal only). Body 400, strong 600–700. Chosen for legibility of numerals/units and long Slovenian words.
 - Files (download once with curl into `src/fonts/`, no npm dependency, no CDN at runtime):
