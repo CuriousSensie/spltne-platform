@@ -52,10 +52,10 @@
   --ff-text: var(--ff-text-latin), var(--ff-text-ext), system-ui, sans-serif;
 
   --fs-wordmark: clamp(6.5rem, 31vw, 25rem);
-  --fs-h1: clamp(2.5rem, 1.55rem + 4.3vw, 5.25rem);
-  --fs-h2: clamp(2rem, 1.4rem + 2.6vw, 3.75rem);
+  --fs-h1: clamp(2.25rem, 1.2rem + 3vw, 4rem);
+  --fs-h2: clamp(1.75rem, 1.25rem + 1.6vw, 2.5rem);
   --fs-h3: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
-  --fs-lead: clamp(1.125rem, 1.05rem + 0.4vw, 1.375rem);
+  --fs-lead: 1.125rem;
   --fs-body: 1.0625rem;
   --fs-small: 0.9375rem;
   --fs-eyebrow: 0.8125rem;
@@ -162,7 +162,7 @@ section[id], [id="top"] { scroll-margin-top: 72px; } /* compact header (56px) + 
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
-.h2--xl { font-size: clamp(2.5rem, 1.4rem + 5vw, 5.5rem); line-height: 1; }
+.h2--xl { font-size: clamp(1.75rem, 1.25rem + 1.6vw, 2.5rem); line-height: 1; }
 .h2 em, .hero__title em, .nf__title em { color: var(--em); }
 .lead { font-size: var(--fs-lead); line-height: 1.5; color: var(--ink-soft); max-width: 34rem; text-wrap: pretty; }
 .eyebrow {
@@ -396,7 +396,7 @@ body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
 .svc__row:last-child { border-bottom: 1px solid var(--rule); }
 .svc__num {
-  min-width: 2ch; font: 800 clamp(3.25rem, 8vw, 5.5rem) / 0.9 var(--ff-display); letter-spacing: -0.03em;
+  min-width: 2ch; font: 800 clamp(2.5rem, 5vw, 3.5rem) / 0.9 var(--ff-display); letter-spacing: -0.03em;
   color: transparent; -webkit-text-stroke: 1.5px var(--orange-500); font-variant-numeric: tabular-nums;
 }
 .svc__name { font: 650 var(--fs-h3) / 1.2 var(--ff-display); letter-spacing: -0.01em; }
@@ -446,10 +446,10 @@ body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 /* ---------- spaces: the typographic wall ---------- */
 .wall {
   display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0;
-  margin-top: var(--s-7); font: 700 clamp(1.75rem, 8vw, 2.5rem) / 1.14 var(--ff-display); letter-spacing: -0.02em;
+  margin-top: var(--s-7); font: 700 clamp(1.5rem, 6vw, 2rem) / 1.14 var(--ff-display); letter-spacing: -0.02em;
 }
 @media (min-width: 768px) {
-  .wall { margin-top: var(--s-8); font-size: clamp(2.25rem, 5.4vw, 4.75rem); line-height: 1.1; }
+  .wall { margin-top: var(--s-8); font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.1; }
 }
 .wall__item { display: inline-flex; align-items: center; max-width: 100%; }
 .wall__item::after {
