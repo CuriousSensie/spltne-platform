@@ -16,6 +16,7 @@ export default async function Home() {
   const deps = await getDeps();
   const sites = (await deps.store.listSites()).filter((s) => s.status !== "deleted");
   const open = await deps.store.listRequests({ status: "open" });
+  const visitBySlug = new Map((await deps.store.visitSummaries()).map((v) => [v.slug, v]));
   const now = new Date();
   const rows: SiteRow[] = sites.map((s) => ({
     slug: s.slug,
@@ -25,6 +26,9 @@ export default async function Home() {
     status: effectiveStatus(s, now),
     expires: fmt.format(s.expiresAt),
     daysLeft: Math.ceil((s.expiresAt.getTime() - now.getTime()) / DAY_MS),
+    visits: visitBySlug.get(s.slug)?.visits ?? 0,
+    unseenVisits: visitBySlug.get(s.slug)?.unseen ?? 0,
+    lastOpened: visitBySlug.get(s.slug)?.lastAt ? dateTime.format(visitBySlug.get(s.slug)!.lastAt!) : null,
     requests: [...new Set(open.filter((r) => r.slug === s.slug).map((r) => r.kind))],
   }));
   const names = new Map(sites.map((s) => [s.slug, s.businessName]));
@@ -38,6 +42,7 @@ export default async function Home() {
   const closing = rows.filter((r) => r.status === "live" && r.daysLeft <= 3).length;
   const stats = [
     { label: "Open requests", value: requestRows.length, tone: requestRows.length ? "warn" : "mut" },
+    { label: "New opens", value: rows.reduce((n, r) => n + r.unseenVisits, 0), tone: rows.some((r) => r.unseenVisits) ? "acc" : "mut" },
     { label: "Live", value: count("live"), tone: "ok" },
     { label: "Draft", value: count("draft"), tone: "acc" },
     { label: "Closing in 3 days", value: closing, tone: closing ? "warn" : "mut" },

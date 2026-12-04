@@ -17,7 +17,7 @@ export async function POST(request: Request): Promise<Response> {
   const body = await parseBody(request, Body);
   if (!body.ok) return body.response;
   try {
-    return json(await redeemTicket(await getDeps(), { token, host: body.data.host, ticket: body.data.ticket }));
+    return json(await redeemTicket(await getDeps(), { token, host: body.data.host, ticket: body.data.ticket, ip: body.data.ip }));
   } catch (error) {
     return serverError("redeem", error);
   }

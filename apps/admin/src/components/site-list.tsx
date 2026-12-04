@@ -13,6 +13,10 @@ export interface SiteRow {
   status: "draft" | "live" | "expired" | "deleted";
   expires: string;
   daysLeft: number;
+  /** Non-internal visits, and how many the admin has not looked at yet. */
+  visits: number;
+  unseenVisits: number;
+  lastOpened: string | null;
   /** Open client requests, e.g. ["delete"]. */
   requests: ("delete" | "reserve")[];
 }
@@ -80,7 +84,7 @@ export function SiteList({ rows }: { rows: SiteRow[] }) {
 
       <table>
         <thead>
-          <tr><th>Business</th><th className="hide-sm">Client email</th><th>Status</th><th>Expires</th><th className="actions-col"><span className="sr">Quick actions</span></th></tr>
+          <tr><th>Business</th><th className="hide-sm">Client email</th><th>Status</th><th>Opened</th><th>Expires</th><th className="actions-col"><span className="sr">Quick actions</span></th></tr>
         </thead>
         <tbody>
           {shown.map((r) => (
@@ -90,6 +94,10 @@ export function SiteList({ rows }: { rows: SiteRow[] }) {
               <td>
                 <span className="chip" data-s={r.status}>{r.status}</span>
                 {r.requests.map((k) => <span key={k} className="chip req" data-k={k}>{k === "delete" ? "Delete requested" : "Design content sent"}</span>)}
+              </td>
+              <td>
+                {r.visits === 0 ? <span className="mut">Not yet</span> : <>{r.visits}×{r.unseenVisits > 0 && <> <span className="chip req" data-k="reserve">{r.unseenVisits} new</span></>}</>}
+                {r.lastOpened && <small>{r.lastOpened}</small>}
               </td>
               <td>
                 {expiryText(r)}
@@ -104,7 +112,7 @@ export function SiteList({ rows }: { rows: SiteRow[] }) {
             </tr>
           ))}
           {shown.length === 0 && (
-            <tr><td colSpan={5} className="empty">{rows.length === 0 ? "No previews yet. Create one with the CLI: spletne new-site." : "No previews match your search."}</td></tr>
+            <tr><td colSpan={6} className="empty">{rows.length === 0 ? "No previews yet. Create one with the CLI: spletne new-site." : "No previews match your search."}</td></tr>
           )}
         </tbody>
       </table>

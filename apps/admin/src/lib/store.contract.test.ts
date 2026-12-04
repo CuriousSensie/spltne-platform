@@ -102,6 +102,29 @@ function contract(name: string, make: () => Promise<{ store: Store; close?: () =
       expect(await store.consumeTicket("missing", "alpha", now)).toBe(false);
     });
 
+    it("stores visits and login events, updates them atomically and drops them with the site", async () => {
+      const at = new Date("2026-02-01T10:00:00Z");
+      const v = { id: "v1", slug: "alpha", sid: "s1", startedAt: at, lastSeenAt: at, pageviews: 1, activeSec: 0, maxScroll: 0, taps: { phone: 0, email: 0, cta: 0 }, country: "SI", city: "Maribor", device: "mobile" as const, browser: "Safari", ipHash: "abc", internal: false, seen: false };
+      await store.insertVisit(v);
+      await store.insertVisit({ ...v, id: "v2", sid: "s2", internal: true, seen: true });
+      expect((await store.getLatestVisit("alpha", "s1"))?.id).toBe("v1");
+      expect(await store.getLatestVisit("alpha", "nope")).toBeNull();
+      const later = new Date("2026-02-01T10:05:00Z");
+      expect(await store.updateVisit("v1", { set: { lastSeenAt: later }, inc: { pageviews: 1, activeSec: 12, phone: 1 }, max: { maxScroll: 60 } })).toBe(true);
+      await store.updateVisit("v1", { max: { maxScroll: 30 } });
+      expect(await store.updateVisit("missing", { inc: { pageviews: 1 } })).toBe(false);
+      expect(await store.getLatestVisit("alpha", "s1")).toMatchObject({ pageviews: 2, activeSec: 12, maxScroll: 60, taps: { phone: 1, email: 0, cta: 0 }, lastSeenAt: later });
+      expect((await store.listVisits("alpha", 10)).map((x) => x.id)).toHaveLength(2);
+      expect((await store.visitSummaries()).find((x) => x.slug === "alpha")).toMatchObject({ visits: 1, unseen: 1, lastAt: later });
+      await store.markVisitsSeen("alpha");
+      expect((await store.visitSummaries()).find((x) => x.slug === "alpha")?.unseen).toBe(0);
+      await store.insertLoginEvent({ id: "l1", slug: "alpha", at, method: "password", ok: false, ipHash: "abc" });
+      expect(await store.listLoginEvents("alpha", 5)).toHaveLength(1);
+      await store.deleteVisitsFor("alpha");
+      expect(await store.listVisits("alpha", 10)).toHaveLength(0);
+      expect(await store.listLoginEvents("alpha", 5)).toHaveLength(0);
+    });
+
     it("stores admins uniquely by email", async () => {
       await store.insertAdmin({ id: crypto.randomUUID(), email: "p@spletne.com", passwordHash: "h", createdAt: new Date() });
       expect((await store.getAdminByEmail("p@spletne.com"))?.email).toBe("p@spletne.com");

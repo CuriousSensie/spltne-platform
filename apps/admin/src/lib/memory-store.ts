@@ -1,4 +1,4 @@
-import { DuplicateError, type AdminRecord, type ContentRecord, type OrderRecord, type SiteRecord, type SiteRequest, type Store, type TicketRecord } from "./types";
+import { DuplicateError, type AdminRecord, type ContentRecord, type OrderRecord, type SiteRecord, type SiteRequest, type LoginEvent, type Store, type TicketRecord, type VisitRecord, type VisitSummary } from "./types";
 
 /** In-memory Store for tests and offline dev. Mirrors the Mongo unique indexes. */
 export function createMemoryStore(): Store {
@@ -9,6 +9,8 @@ export function createMemoryStore(): Store {
   const requests = new Map<string, SiteRequest>();
   const tickets = new Map<string, TicketRecord>();
   const orders = new Map<string, OrderRecord>();
+  const visits = new Map<string, VisitRecord>();
+  const logins = new Map<string, LoginEvent>();
   const find = (pred: (s: SiteRecord) => boolean) => [...sites.values()].find(pred) ?? null;
 
   return {
@@ -83,6 +85,57 @@ export function createMemoryStore(): Store {
       if (!t || t.slug !== slug) return false;
       tickets.delete(hash);
       return t.expiresAt > now;
+    },
+    async getLatestVisit(slug, sid) {
+      return [...visits.values()]
+        .filter((v) => v.slug === slug && v.sid === sid)
+        .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0] ?? null;
+    },
+    async insertVisit(visit) { visits.set(visit.id, { ...visit, taps: { ...visit.taps } }); },
+    async updateVisit(id, { set, inc, max }) {
+      const v = visits.get(id);
+      if (!v) return false;
+      const next: VisitRecord = { ...v, ...set, taps: { ...v.taps } };
+      if (inc?.pageviews) next.pageviews += inc.pageviews;
+      if (inc?.activeSec) next.activeSec += inc.activeSec;
+      if (inc?.phone) next.taps.phone += inc.phone;
+      if (inc?.email) next.taps.email += inc.email;
+      if (inc?.cta) next.taps.cta += inc.cta;
+      if (max?.maxScroll !== undefined) next.maxScroll = Math.max(next.maxScroll, max.maxScroll);
+      visits.set(id, next);
+      return true;
+    },
+    async listVisits(slug, limit) {
+      return [...visits.values()]
+        .filter((v) => v.slug === slug)
+        .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+        .slice(0, limit);
+    },
+    async visitSummaries() {
+      const bySlug = new Map<string, VisitSummary>();
+      for (const v of visits.values()) {
+        if (v.internal) continue;
+        const s = bySlug.get(v.slug) ?? { slug: v.slug, visits: 0, unseen: 0, lastAt: null };
+        s.visits += 1;
+        if (!v.seen) s.unseen += 1;
+        if (!s.lastAt || v.lastSeenAt > s.lastAt) s.lastAt = v.lastSeenAt;
+        bySlug.set(v.slug, s);
+      }
+      return [...bySlug.values()];
+    },
+    async markVisitsSeen(slug) {
+      for (const [id, v] of visits) if (v.slug === slug && !v.seen) visits.set(id, { ...v, seen: true });
+    },
+    async insertLoginEvent(event) { logins.set(event.id, { ...event }); },
+    async listLoginEvents(slug, limit) {
+      return [...logins.values()]
+        .filter((e) => e.slug === slug)
+        .sort((a, b) => b.at.getTime() - a.at.getTime())
+        .slice(0, limit);
+    },
+    async deleteVisitsFor(slug) {
+      for (const [id, v] of visits) if (v.slug === slug) visits.delete(id);
+      for (const [id, e] of logins) if (e.slug === slug) logins.delete(id);
     },
   };
 }

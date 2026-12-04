@@ -1,5 +1,5 @@
 import { MongoClient, MongoServerError, type Collection, type Db } from "mongodb";
-import { DuplicateError, type AdminRecord, type ContentRecord, type OrderRecord, type SiteRecord, type SiteRequest, type Store, type TicketRecord } from "./types";
+import { DuplicateError, type AdminRecord, type ContentRecord, type OrderRecord, type SiteRecord, type SiteRequest, type LoginEvent, type Store, type TicketRecord, type VisitRecord, type VisitSummary } from "./types";
 
 type Doc<T extends { id: string }> = Omit<T, "id"> & { _id: string };
 type ContentDoc = Omit<ContentRecord, "slug"> & { _id: string };
@@ -15,6 +15,8 @@ function mapDuplicate(error: unknown): never {
   }
   throw error;
 }
+
+const VISIT_TTL_SECONDS = 180 * 24 * 60 * 60;
 
 export interface MongoHandle {
   store: Store;
@@ -33,6 +35,8 @@ export async function createMongoStore(uri: string, dbName: string): Promise<Mon
   const requests: Collection<Doc<SiteRequest>> = db.collection("requests");
   const orders: Collection<Doc<OrderRecord>> = db.collection("orders");
   const tickets: Collection<{ _id: string; slug: string; expiresAt: Date }> = db.collection("tickets");
+  const visits: Collection<Doc<VisitRecord>> = db.collection("visits");
+  const logins: Collection<Doc<LoginEvent>> = db.collection("login_events");
 
   await Promise.all([
     sites.createIndex({ slug: 1 }, { unique: true }),
@@ -49,6 +53,12 @@ export async function createMongoStore(uri: string, dbName: string): Promise<Mon
     orders.createIndex({ slug: 1, acceptedAt: -1 }),
     // Login tickets live for a minute; Mongo reaps them after that.
     tickets.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    // Visit history is only useful while the pitch is alive; Mongo reaps it after 180 days.
+    visits.createIndex({ slug: 1, startedAt: -1 }),
+    visits.createIndex({ slug: 1, sid: 1, startedAt: -1 }),
+    visits.createIndex({ startedAt: 1 }, { expireAfterSeconds: VISIT_TTL_SECONDS }),
+    logins.createIndex({ slug: 1, at: -1 }),
+    logins.createIndex({ at: 1 }, { expireAfterSeconds: VISIT_TTL_SECONDS }),
   ]);
 
   const one = async (filter: Partial<Doc<SiteRecord>>) => {
@@ -141,6 +151,55 @@ export async function createMongoStore(uri: string, dbName: string): Promise<Mon
       // One atomic delete: of two concurrent redemptions only one can win.
       const r = await tickets.deleteOne({ _id: hash, slug, expiresAt: { $gt: now } });
       return r.deletedCount === 1;
+    },
+    async getLatestVisit(slug, sid) {
+      const d = await visits.find({ slug, sid }).sort({ startedAt: -1 }).limit(1).next();
+      return d ? fromDoc<VisitRecord>(d) : null;
+    },
+    async insertVisit(visit) { await visits.insertOne(toDoc(visit) as never); },
+    async updateVisit(id, { set, inc, max }) {
+      const update: Record<string, Record<string, unknown>> = {};
+      if (set && Object.keys(set).length) update.$set = { ...set };
+      const incs: Record<string, number> = {};
+      if (inc?.pageviews) incs.pageviews = inc.pageviews;
+      if (inc?.activeSec) incs.activeSec = inc.activeSec;
+      if (inc?.phone) incs["taps.phone"] = inc.phone;
+      if (inc?.email) incs["taps.email"] = inc.email;
+      if (inc?.cta) incs["taps.cta"] = inc.cta;
+      if (Object.keys(incs).length) update.$inc = incs;
+      if (max?.maxScroll !== undefined) update.$max = { maxScroll: max.maxScroll };
+      if (!Object.keys(update).length) return (await visits.countDocuments({ _id: id })) === 1;
+      const r = await visits.updateOne({ _id: id }, update as never);
+      return r.matchedCount === 1;
+    },
+    async listVisits(slug, limit) {
+      const docs = await visits.find({ slug }).sort({ startedAt: -1 }).limit(limit).toArray();
+      return docs.map((d) => fromDoc<VisitRecord>(d));
+    },
+    async visitSummaries() {
+      const rows = await visits
+        .aggregate<{ _id: string; visits: number; unseen: number; lastAt: Date }>([
+          { $match: { internal: false } },
+          {
+            $group: {
+              _id: "$slug",
+              visits: { $sum: 1 },
+              unseen: { $sum: { $cond: ["$seen", 0, 1] } },
+              lastAt: { $max: "$lastSeenAt" },
+            },
+          },
+        ])
+        .toArray();
+      return rows.map((r): VisitSummary => ({ slug: r._id, visits: r.visits, unseen: r.unseen, lastAt: r.lastAt }));
+    },
+    async markVisitsSeen(slug) { await visits.updateMany({ slug, seen: false }, { $set: { seen: true } }); },
+    async insertLoginEvent(event) { await logins.insertOne(toDoc(event) as never); },
+    async listLoginEvents(slug, limit) {
+      const docs = await logins.find({ slug }).sort({ at: -1 }).limit(limit).toArray();
+      return docs.map((d) => fromDoc<LoginEvent>(d));
+    },
+    async deleteVisitsFor(slug) {
+      await Promise.all([visits.deleteMany({ slug }), logins.deleteMany({ slug })]);
     },
   };
 

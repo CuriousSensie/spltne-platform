@@ -4,6 +4,7 @@ import {
   generateApiToken,
   generateAccessPassword,
   hashCode,
+  hashIp,
   hashPassword,
   hashToken,
   normalizeCode,
@@ -54,6 +55,18 @@ export interface Deps {
 
 const nowOf = (d: Deps) => (d.now ?? (() => new Date()))();
 
+/** Records a login attempt for the visit log. Never lets a logging failure break the login itself. */
+async function logLogin(deps: Deps, site: SiteRecord, method: "password" | "code", ok: boolean, ip: string | undefined): Promise<void> {
+  try {
+    await deps.store.insertLoginEvent({
+      id: crypto.randomUUID(), slug: site.slug, at: nowOf(deps), method, ok,
+      ipHash: ip ? hashIp(ip, deps.codePepper) : "",
+    });
+  } catch (error) {
+    console.error("[admin] could not log a login attempt", { slug: site.slug, error });
+  }
+}
+
 // ---------- verify (called by each site's gate) ----------
 
 export type VerifyOutcome =
@@ -92,9 +105,11 @@ export async function verifySitePassword(
   const good = await verifyPasswordHash(normalizePassword(input.password), site.passwordHash);
   if (!good) {
     await deps.store.recordFailure(key, now);
+    await logLogin(deps, site, "password", false, input.ip);
     return { ok: false, reason: "invalid" };
   }
   await deps.store.clearFailures(key);
+  await logLogin(deps, site, "password", true, input.ip);
   return { ok: true, siteId: site.id, notAfter: Math.floor(site.expiresAt.getTime() / 1000) };
 }
 
@@ -148,13 +163,14 @@ export async function resolvePreviewCode(
  */
 export async function redeemTicket(
   deps: Deps,
-  input: { token: string; host: string; ticket: string },
+  input: { token: string; host: string; ticket: string; ip?: string },
 ): Promise<VerifyOutcome> {
   const now = nowOf(deps);
   const site = await deps.store.getSiteByTokenHash(hashToken(input.token));
   if (!site || site.host !== input.host.toLowerCase()) return { ok: false, reason: "invalid" };
   if (site.status === "deleted" || site.status === "expired" || site.expiresAt <= now) return { ok: false, reason: "expired" };
   if (!(await deps.store.consumeTicket(hashToken(input.ticket), site.slug, now))) return { ok: false, reason: "invalid" };
+  await logLogin(deps, site, "code", true, input.ip);
   return { ok: true, siteId: site.id, notAfter: Math.floor(site.expiresAt.getTime() / 1000) };
 }
 
@@ -348,6 +364,7 @@ export async function markDeleted(deps: Deps, slug: string): Promise<void> {
   await deps.store.deleteContent(slug);
   await deps.store.deleteRequestsFor(slug);
   await deps.store.deleteOrdersFor(slug);
+  await deps.store.deleteVisitsFor(slug);
 }
 
 /**

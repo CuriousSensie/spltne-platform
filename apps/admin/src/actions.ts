@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { adminCookieName, requireAdmin, secureCookies, signAdminSession } from "@/lib/admin-session";
-import { normalizePassword, verifyPasswordHash, dummyPasswordCheck } from "@/lib/crypto";
+import { STAFF_COOKIE, dummyPasswordCheck, makeStaffToken, normalizePassword, verifyPasswordHash } from "@/lib/crypto";
 import { conformToSchema, type JsonSchema } from "@/lib/content-model";
 import { validateAgainstSchema } from "@/lib/content-validate";
 import { notifySite } from "@/lib/revalidate";
@@ -48,6 +48,16 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
     sameSite: "strict",
     path: "/",
     expires,
+  });
+  // Marks this browser as ours, so opening a preview from here does not count as a customer visit.
+  const staff = makeStaffToken(requireEnv("ADMIN_SESSION_SECRET"));
+  (await cookies()).set(STAFF_COOKIE, staff.value, {
+    httpOnly: true,
+    secure: secureCookies(),
+    sameSite: "lax",
+    path: "/",
+    expires: staff.expires,
+    ...(secureCookies() ? { domain: `.${deps.rootDomain}` } : {}),
   });
   redirect("/");
 }
@@ -100,6 +110,26 @@ export async function markRequestDone(slug: string, requestId: string): Promise<
   // The slug in the URL must match, so a stale or forged id cannot touch another site's request.
   if (!request || request.slug !== slug) throw new Error("Request not found");
   await markRequestHandled(await getDeps(), requestId, admin);
+  revalidatePath(`/sites/${slug}`);
+  revalidatePath("/");
+}
+
+/** Admin: the visits of a site have been looked at (clears the NEW badges). */
+export async function markVisitsSeenAction(slug: string): Promise<void> {
+  await requireAdmin();
+  await (await getDeps()).store.markVisitsSeen(slug);
+  revalidatePath(`/sites/${slug}`);
+  revalidatePath("/");
+}
+
+/** Admin: a visit was us (or was not): internal visits are hidden from the counts. */
+export async function setVisitInternalAction(slug: string, visitId: string, internal: boolean): Promise<void> {
+  await requireAdmin();
+  const { store } = await getDeps();
+  const visit = (await store.listVisits(slug, 200)).find((v) => v.id === visitId);
+  // The slug in the URL must match, so a stale or forged id cannot touch another site's visit.
+  if (!visit) throw new Error("Visit not found");
+  await store.updateVisit(visitId, { set: { internal, seen: true } });
   revalidatePath(`/sites/${slug}`);
   revalidatePath("/");
 }

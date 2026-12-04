@@ -91,6 +91,60 @@ export interface TicketRecord {
   expiresAt: Date;
 }
 
+export type DeviceClass = "mobile" | "tablet" | "desktop" | "other";
+
+/**
+ * One visit of a client to their preview: a login session (`sid` = the session's jti), cut at 30 minutes of
+ * inactivity. Written by the site's proxy (pageviews) and its beacon (time, scroll, taps). No raw IP is kept.
+ */
+export interface VisitRecord {
+  id: string;
+  slug: string;
+  sid: string;
+  startedAt: Date;
+  lastSeenAt: Date;
+  pageviews: number;
+  activeSec: number;
+  /** Deepest scroll position, 0 to 100 (percent of the page). */
+  maxScroll: number;
+  taps: { phone: number; email: number; cta: number };
+  /** ISO country code and city from the hosting platform's geo headers; empty when unknown. */
+  country: string;
+  city: string;
+  device: DeviceClass;
+  browser: string;
+  /** Keyed hash of the visitor's IP: tells two devices apart without keeping the address. */
+  ipHash: string;
+  /** Opened by us (staff cookie) or marked as ours: hidden from the counts. */
+  internal: boolean;
+  /** The admin has looked at it. */
+  seen: boolean;
+}
+
+/** An attempt to get into a preview with the password (typed on the site) or the code (from spletne.com). */
+export interface LoginEvent {
+  id: string;
+  slug: string;
+  at: Date;
+  method: "password" | "code";
+  ok: boolean;
+  ipHash: string;
+}
+
+/** Counts per site for the dashboard list. Internal visits are left out. */
+export interface VisitSummary {
+  slug: string;
+  visits: number;
+  unseen: number;
+  lastAt: Date | null;
+}
+
+export interface VisitUpdate {
+  set?: Partial<Pick<VisitRecord, "lastSeenAt" | "internal" | "seen">>;
+  inc?: { pageviews?: number; activeSec?: number; phone?: number; email?: number; cta?: number };
+  max?: { maxScroll?: number };
+}
+
 export class DuplicateError extends Error {
   constructor(public readonly field: string) {
     super(`Duplicate ${field}`);
@@ -137,4 +191,20 @@ export interface Store {
   insertTicket(ticket: TicketRecord): Promise<void>;
   /** Atomically uses up a ticket: true only if it exists for this site and has not expired. */
   consumeTicket(hash: string, slug: string, now: Date): Promise<boolean>;
+
+  /** The newest visit of this session (`sid`) of a site, or null. */
+  getLatestVisit(slug: string, sid: string): Promise<VisitRecord | null>;
+  insertVisit(visit: VisitRecord): Promise<void>;
+  /** Returns false when the id is unknown. */
+  updateVisit(id: string, update: VisitUpdate): Promise<boolean>;
+  /** Newest first. */
+  listVisits(slug: string, limit: number): Promise<VisitRecord[]>;
+  /** One entry per site that has at least one non-internal visit. */
+  visitSummaries(): Promise<VisitSummary[]>;
+  markVisitsSeen(slug: string): Promise<void>;
+  insertLoginEvent(event: LoginEvent): Promise<void>;
+  /** Newest first. */
+  listLoginEvents(slug: string, limit: number): Promise<LoginEvent[]>;
+  /** Removes every visit and login event of a site (used when the site is deleted for good). */
+  deleteVisitsFor(slug: string): Promise<void>;
 }

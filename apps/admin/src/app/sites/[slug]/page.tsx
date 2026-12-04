@@ -6,6 +6,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { CopyButton } from "@/components/copy-button";
 import { IconExternal } from "@/components/icons";
 import { SiteRequests } from "@/components/site-requests";
+import { SiteVisits } from "@/components/site-visits";
 import { SiteTabs } from "@/components/site-tabs";
 import { SubmitButton } from "@/components/submit-button";
 import { Topbar } from "@/components/topbar";
@@ -28,6 +29,8 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
   const content = await deps.store.getContent(slug);
   const requests = await deps.store.listRequests({ slug });
   const orders = await deps.store.listOrders(slug);
+  const visits = await deps.store.listVisits(slug, 50);
+  const logins = await deps.store.listLoginEvents(slug, 50);
   const openRequests = requests.filter((r) => r.status === "open");
   const status = effectiveStatus(site);
   const daysLeft = Math.ceil((site.expiresAt.getTime() - Date.now()) / DAY_MS);
@@ -66,6 +69,13 @@ export default async function SitePage({ params }: { params: Promise<{ slug: str
                 viewable={Boolean(site.passwordCipher)}
                 setAt={site.passwordSetAt ? dateTime.format(site.passwordSetAt) : null}
               />
+            </section>
+            <section className="card" aria-labelledby="visits-h" data-attention={visits.some((v) => !v.internal && !v.seen)}>
+              <header className="card-head">
+                <h2 id="visits-h">Opens</h2>
+                <p className="mut">When the client opened their preview and what they did. Times are Ljubljana time. Our own opens (signed in to this admin) are marked and not counted.</p>
+              </header>
+              <SiteVisits slug={slug} visits={visits} logins={logins} now={new Date()} />
             </section>
             {requests.length > 0 && (
               <section className="card" aria-labelledby="requests-h" data-attention={openRequests.length > 0}>

@@ -152,3 +152,26 @@ export function safeEqual(a: string, b: string): boolean {
   const bb = Buffer.from(b);
   return ab.length === bb.length && timingSafeEqual(ab, bb);
 }
+
+/** Short keyed hash of an IP address: tells two devices apart in the visit log without keeping the address. */
+export function hashIp(ip: string, pepper: string): string {
+  return createHmac("sha256", pepper).update(`ip|${ip}`).digest("hex").slice(0, 16);
+}
+
+const STAFF_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const STAFF_COOKIE = "spl_staff";
+
+/** Value of the cookie that marks a browser as ours (set at admin login), so our own opens do not count as visits. */
+export function makeStaffToken(secret: string, nowSec = Math.floor(Date.now() / 1000)): { value: string; expires: Date } {
+  const exp = nowSec + STAFF_TTL_SECONDS;
+  const sig = createHmac("sha256", secret).update(`staff|${exp}`).digest("base64url");
+  return { value: `${exp}.${sig}`, expires: new Date(exp * 1000) };
+}
+
+export function isStaffToken(value: string | undefined, secret: string, nowSec = Math.floor(Date.now() / 1000)): boolean {
+  if (!value) return false;
+  const [exp, sig] = value.split(".");
+  if (!exp || !sig || !/^\d+$/.test(exp) || Number(exp) <= nowSec) return false;
+  const want = createHmac("sha256", secret).update(`staff|${exp}`).digest("base64url");
+  return safeEqual(sig, want);
+}
