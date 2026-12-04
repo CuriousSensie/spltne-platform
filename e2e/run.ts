@@ -188,6 +188,15 @@ async function main(): Promise<void> {
   const revalNoAuth = await http("POST", SITE_PORT, "/api/revalidate", { host: SITE_HOST });
   check("/api/revalidate rejects without token", revalNoAuth.status === 401, `${revalNoAuth.status}`);
 
+  // visit tracking: the beacon is answered by the proxy, only with a session and only same-origin
+  const beaconBody = JSON.stringify({ activeSec: 42, maxScroll: 75, taps: { phone: 1, email: 0, cta: 0 } });
+  const beaconAnon = await http("POST", SITE_PORT, "/__spl/t", { host: SITE_HOST, headers: { "Content-Type": "application/json" }, body: beaconBody });
+  check("beacon without a session is refused", beaconAnon.status === 401, `${beaconAnon.status}`);
+  const beaconCross = await http("POST", SITE_PORT, "/__spl/t", { host: SITE_HOST, headers: { Cookie: cookie, "Sec-Fetch-Site": "cross-site", "Content-Type": "application/json" }, body: beaconBody });
+  check("cross-site beacon is refused", beaconCross.status === 403, `${beaconCross.status}`);
+  const beaconOk = await http("POST", SITE_PORT, "/__spl/t", { host: SITE_HOST, headers: { Cookie: cookie, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" }, body: beaconBody });
+  check("beacon with a session -> 204", beaconOk.status === 204, `${beaconOk.status}`);
+
   // 8. preview code resolve (what spletne.com will call)
   const resolveRes = await fetch(`${ADMIN_URL}/api/preview-code/resolve`, { method: "POST", headers: { Authorization: `Bearer ${adminEnv.MARKETING_API_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ code: password, ip: "8.8.8.8" }) });
   const resolved = (await resolveRes.json()) as { host?: string; ticket?: string };
@@ -309,6 +318,9 @@ async function main(): Promise<void> {
     await p.goto(`${ADMIN_URL}/`);
     check("admin dashboard lists the design content under Needs attention", await p.getByRole("heading", { name: "Needs attention" }).isVisible() && (await p.locator(".reqs .chip.req").allInnerTexts()).join(",") === "Design content", (await p.locator(".reqs").allInnerTexts()).join("|"));
     await p.goto(`${ADMIN_URL}/sites/${SLUG}`);
+    const opensCard = p.locator("[aria-labelledby=visits-h]");
+    const opensText = await opensCard.innerText();
+    check("site page shows the client's opens with time on page, scroll and taps", /Opened \d+×/.test(opensText) && opensText.includes("42 s") && opensText.includes("75%") && opensText.includes("phone 1×"), opensText);
     const resCard = p.locator("[aria-labelledby=requests-h]");
     check("site page shows the name, the wishes and the file name", (await resCard.innerText()).includes("Ana Novak") && (await resCard.innerText()).includes("Prosim večji logotip.") && (await resCard.innerText()).includes("logo.png"), await resCard.innerText());
     const orderCard = p.locator("[aria-labelledby=order-h]");

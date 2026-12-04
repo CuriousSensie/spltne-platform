@@ -22,5 +22,11 @@ export async function lintSite(siteDir: string): Promise<LintReport[]> {
       reports.push({ file: relative(siteDir, file), line: v.line, text: v.text, kind: v.kind });
     }
   }
+  // Every preview must tell us when the client opens it: `visits` on the guard in src/proxy.ts.
+  const proxyFile = join(siteDir, "src", "proxy.ts");
+  const proxySource = await readFile(proxyFile, "utf8").catch(() => null);
+  if (proxySource !== null && !/\bvisits\s*:/.test(proxySource)) {
+    reports.push({ file: "src/proxy.ts", line: 1, text: "visits: { baseUrl, slug, token }", kind: "missing visit tracking (pass `visits` to createGuard)" });
+  }
   return reports;
 }

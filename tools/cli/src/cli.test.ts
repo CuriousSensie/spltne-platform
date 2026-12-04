@@ -36,6 +36,17 @@ describe("lintSite", () => {
   });
 });
 
+describe("lintSite visit tracking", () => {
+  it("requires `visits` on the guard in src/proxy.ts", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "spl-lint-"));
+    await mkdir(join(dir, "src"), { recursive: true });
+    await writeFile(join(dir, "src", "proxy.ts"), "createGuard({ secret });\n");
+    expect(await lintSite(dir)).toMatchObject([{ file: "src/proxy.ts", kind: expect.stringContaining("visit tracking") }]);
+    await writeFile(join(dir, "src", "proxy.ts"), "createGuard({ secret, visits: { baseUrl, slug, token } });\n");
+    expect(await lintSite(dir)).toHaveLength(0);
+  });
+});
+
 describe("api", () => {
   it("requires a key, sends bearer auth, and surfaces server errors", async () => {
     expect(() => apiConfig({})).toThrow(/ADMIN_API_KEY/);

@@ -322,3 +322,82 @@ describe("createStatusCheck", () => {
     expect(await fresh()).toBe(true); // nothing known yet: fail open
   });
 });
+
+describe("visit reporting", () => {
+  const setup = () => {
+    const calls: Array<{ url: string; body: Record<string, unknown>; auth: string | null }> = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init.body)), auth: new Headers(init.headers).get("authorization") });
+      return new Response("{}");
+    }) as unknown as typeof fetch;
+    const guard = createGuard({ secret: SECRET, visits: { baseUrl: "https://app.spletne.com/", slug: "acme", token: "tok", fetchImpl } });
+    return { calls, guard };
+  };
+  const session = async () => (await signSession({ siteId: "s", host: HOST, secret: SECRET, ttlSeconds: 600 })).token;
+  const nav = { "sec-fetch-dest": "document", "user-agent": "Mozilla/5.0 (iPhone)", "x-vercel-ip-country": "SI", "x-vercel-ip-city": "Ljubljana" };
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it("reports a signed-in page load, with the session id and geo", async () => {
+    const { calls, guard } = setup();
+    await guard(req("/", { cookie: await session(), headers: { ...nav, "x-real-ip": "1.2.3.4" } }));
+    await flush();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ url: "https://app.spletne.com/api/sites/acme/visit", auth: "Bearer tok" });
+    expect(calls[0]?.body).toMatchObject({ ip: "1.2.3.4", country: "SI", city: "Ljubljana", userAgent: "Mozilla/5.0 (iPhone)" });
+    expect(typeof calls[0]?.body.sid).toBe("string");
+  });
+
+  it("ignores logged-out requests, assets, prefetches and router fetches", async () => {
+    const { calls, guard } = setup();
+    const cookie = await session();
+    await guard(req("/", { headers: nav })); // no session: redirected to the gate
+    await guard(req("/_next/static/a.js", { cookie, headers: { accept: "*/*", "sec-fetch-dest": "script" } }));
+    await guard(req("/", { cookie, headers: { ...nav, "sec-purpose": "prefetch" } }));
+    await guard(req("/", { cookie, headers: { ...nav, rsc: "1" } }));
+    await guard(req("/", { cookie, method: "HEAD", headers: nav }));
+    await flush();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("relays the beacon numbers for the session, clamped, and never trusts a body session id", async () => {
+    const { calls, guard } = setup();
+    const res = await guard(
+      new NextRequest(`https://${HOST}/__spl/t`, {
+        method: "POST",
+        headers: { host: HOST, cookie: `${COOKIE}=${await session()}`, "sec-fetch-site": "same-origin", "content-type": "application/json" },
+        body: JSON.stringify({ sid: "forged", activeSec: 99999999, maxScroll: 140, taps: { phone: 2, email: -1, cta: "x" } }),
+      }),
+    );
+    await flush();
+    expect(res.status).toBe(204);
+    expect(calls[0]?.url).toBe("https://app.spletne.com/api/sites/acme/engagement");
+    expect(calls[0]?.body).toMatchObject({ activeSec: 14400, maxScroll: 100, taps: { phone: 2, email: 0, cta: 0 } });
+    expect(calls[0]?.body.sid).not.toBe("forged");
+  });
+
+  it("refuses a cross-site beacon and an anonymous one", async () => {
+    const { calls, guard } = setup();
+    const cross = await guard(
+      new NextRequest(`https://${HOST}/__spl/t`, {
+        method: "POST",
+        headers: { host: HOST, cookie: `${COOKIE}=${await session()}`, "sec-fetch-site": "cross-site" },
+        body: "{}",
+      }),
+    );
+    const anon = await guard(new NextRequest(`https://${HOST}/__spl/t`, { method: "POST", headers: { host: HOST }, body: "{}" }));
+    expect(cross.status).toBe(403);
+    expect(anon.status).toBe(401);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("still serves the page when the control plane is down", async () => {
+    const fetchImpl = (async () => { throw new Error("down"); }) as unknown as typeof fetch;
+    const guard = createGuard({ secret: SECRET, visits: { baseUrl: "https://x", slug: "acme", token: "t", fetchImpl } });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await guard(req("/", { cookie: await session(), headers: nav }));
+    await flush();
+    expect(res.status).toBe(200);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+});

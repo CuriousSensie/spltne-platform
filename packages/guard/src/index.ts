@@ -1,4 +1,4 @@
-export { createGuard, guardMatcher, GATE_PATH, type GuardOptions } from "./proxy";
+export { createGuard, guardMatcher, BEACON_PATH, GATE_PATH, type GuardOptions, type WaitUntil } from "./proxy";
 export {
   createGateHandlers,
   DEFAULT_COPY_SL,
@@ -18,3 +18,5 @@ export { createMemoryRateLimiter, type RateLimiter, type RateLimitResult } from 
 export { applySecurityHeaders, NO_INDEX, ROBOTS_TXT } from "./headers";
 export { getClientIp, getRequestHost, safeNextPath, verifyBearer } from "./request";
 export { createStatusCheck, type StatusCheckOptions } from "./status-check";
+export { createVisitReporter, parseEngagement, STAFF_COOKIE, type VisitReporter, type VisitReporterOptions } from "./visits";
+export { getGeo, isDocumentView } from "./request";

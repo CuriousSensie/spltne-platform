@@ -1,3 +1,4 @@
+import { Beacon } from "./Beacon";
 import { copy, daysBadge, STUDIO_EMAIL, STUDIO_SITE } from "./copy";
 import { changesFormUrl, daysLeft, fetchPreviewStatus, type NextStepsOptions } from "./client";
 import { DeleteAction, OrderAction, type SubmitAction } from "./Dialogs";
@@ -37,6 +38,7 @@ export async function NextSteps({ options, submit, studioSite = STUDIO_SITE }: N
   return (
     <section id="naslednji-koraki" className={`spl-next ${FONT_VARIABLES}`} aria-labelledby="spl-next-h">
       <style>{STYLES}</style>
+      <Beacon />
       {/* The marketing site's streaks shader, as on the homepage call to action; the CSS beneath is its fallback. */}
       <Shader frag={STREAKS} palette={OCEAN} speed={0.7} scale={0.6} />
       <div className="spl-wrap">
