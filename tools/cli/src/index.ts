@@ -4,6 +4,8 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { api, apiConfig } from "./api";
 import { lintSite } from "./lint";
+import { measure, startDev } from "./check";
+import { evaluate } from "./rules";
 import {
   SLUG_RE, copyScaffold, exists, newSessionSecret, removeDir, writeEnvFile, type SiteEnv,
 } from "./scaffold";
@@ -16,6 +18,7 @@ const USAGE = `spletne <command>
   new-site <slug> --name "Business" --email owner@x.si [--vercel] [--show-secrets]
   sync-schema <slug>        push src/content.ts schema + defaults to the admin
   lint <slug>               fail on hard-coded visible text in JSX
+  check <slug> [--url U] [--port N]  measure the rendered page against the template limits (starts next dev unless --url)
   teardown <slug> --yes     delete Vercel project + mark deleted + remove folder
   sync-codes [--apply]      make every preview's spletne.com code equal its password (dry run without --apply)
   create-admin <email>      create a partner login (password printed once)
@@ -79,7 +82,7 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: {
       name: { type: "string" }, email: { type: "string" },
-      vercel: { type: "boolean" }, yes: { type: "boolean" }, apply: { type: "boolean" }, "show-secrets": { type: "boolean" },
+      vercel: { type: "boolean" }, yes: { type: "boolean" }, apply: { type: "boolean" }, url: { type: "string" }, port: { type: "string" }, "show-secrets": { type: "boolean" },
     },
   });
   const [command, arg] = positionals;
@@ -92,6 +95,20 @@ async function main(): Promise<void> {
       for (const r of reports) console.error(`${r.file}:${r.line}  ${r.kind}  "${r.text}"`);
       if (reports.length) throw new Error(`${reports.length} hard-coded string(s): move them into src/content.ts`);
       console.log("lint ok");
+      return;
+    }
+    case "check": {
+      const slug = needSlug(arg);
+      const dev = values.url ? null : await startDev(siteDir(slug), Number(values.port ?? 3290));
+      try {
+        const findings = evaluate(await measure(values.url ?? (dev as { url: string }).url));
+        for (const f of findings) console.log(`${f.level.toUpperCase().padEnd(5)} ${f.rule}: ${f.message}`);
+        const errors = findings.filter((f) => f.level === "error").length;
+        if (errors) throw new Error(`${errors} rule violation(s)`);
+        console.log("check ok");
+      } finally {
+        dev?.stop();
+      }
       return;
     }
     case "teardown": {

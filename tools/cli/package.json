@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@spletne/content": "workspace:*",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "playwright-core": "^1.65.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
