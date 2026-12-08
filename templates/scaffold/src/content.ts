@@ -1,31 +1,38 @@
-import { defineContent, image, list, section, text, title } from "@spletne/content";
+import { brandSection, contactDetailsSection, defineContent, heroSection, metaSection, section, servicesSection } from "@spletne/content";
 
 /**
- * Every visible string on this site lives here, so the partner can edit it
- * in the admin. No string literals in JSX (checked by `spletne lint`).
+ * Every visible string on this site lives here, so the partner can edit it in the admin. No string literals
+ * in JSX (checked by `spletne lint`). Template track: compose the shared section schemas from
+ * `@spletne/content` (sections.ts); 6 sections max out of the vertical's menu, 7 hard limit (playbook/RULES.md).
  */
 export const content = defineContent(
   section("Website", {
-    meta: section("Search engines & browser tab", {
-      title: text("Tab title", { max: 70 }),
-      description: text("Description", { multiline: true, max: 200 }),
-    }),
-    hero: section("Hero", {
-      title: title("Main heading"),
-      sub: text("Subtitle", { multiline: true }),
-      cta: text("Button", { max: 40 }),
-      photo: image("Image"),
-    }),
-    features: list("Features", section("Feature", { name: text("Title"), body: text("Description", { multiline: true }) }), 8),
+    meta: metaSection(),
+    brand: brandSection(),
+    contact: contactDetailsSection(),
+    hero: heroSection(),
+    services: servicesSection(),
   }),
   {
     meta: { title: "Ime podjetja", description: "Kratek opis podjetja." },
+    brand: { name: "Ime podjetja", logoAlt: "Ime podjetja", callLabel: "Pokličite", skip: "Preskoči na vsebino" },
+    contact: {
+      phoneDisplay: "000 000 000", phoneTel: "+38600000000", email: "info@example.si",
+      street: "Ulica 1", city: "1000 Ljubljana", facebookLabel: "", facebookUrl: "",
+    },
     hero: {
+      eyebrow: "Dejavnost, kraj",
       title: { before: "Dobrodošli pri ", em: "našem podjetju" },
       sub: "Tukaj je prostor za kratek opis, ki ga lahko spremenite v administraciji.",
-      cta: "Kontakt",
-      photo: { src: "", alt: "Fotografija podjetja" },
+      primaryCta: "Pokličite",
+      secondaryCta: "Pišite nam",
+      photoAlt: "Fotografija podjetja",
     },
-    features: [{ name: "Prva prednost", body: "Opis prve prednosti." }],
+    services: {
+      eyebrow: "Storitve",
+      title: { before: "Naše ", em: "storitve" },
+      intro: "Kratek uvod.",
+      groups: [{ name: "Skupina storitev", lead: "Kratek opis skupine.", items: [{ name: "Prva storitev", body: "Opis prve storitve." }] }],
+    },
   },
 );

@@ -255,8 +255,9 @@ async function main(): Promise<void> {
     await sub.waitFor({ timeout: 10_000 });
     check("editor renders fields from the synced schema", (await sub.inputValue()).startsWith("Tukaj je prostor"));
     await sub.fill("Novo besedilo, ki ga je uredil partner.");
-    await openSection("Features");
-    await p.getByRole("button", { name: "Add feature" }).click();
+    await openSection("Services");
+    await p.getByRole("button", { name: /Service groups/ }).click();
+    await p.getByRole("button", { name: "Add group" }).click();
     check("list items collapse into rows and a new one opens for editing", (await p.locator(".item .item-toggle").count()) === 2 && (await p.locator(".item[data-open=true]").count()) === 1);
     await p.getByRole("button", { name: "Publish" }).click();
     await p.locator(".msg").first().waitFor({ timeout: 20_000 });
@@ -396,7 +397,14 @@ async function main(): Promise<void> {
     await toast.getByRole("button", { name: "Zapri" }).click();
     let loggedOut = false;
     for (let i = 0; i < 15 && !loggedOut; i++) {
-      await cp.goto(`http://${SITE_HOST}/`);
+      try {
+        await cp.goto(`http://${SITE_HOST}/`);
+      } catch (error) {
+        // The dialog's own reload (after "Zapri") can abort this navigation; try again on the next round. Anything else is a real failure.
+        if (!(error instanceof Error) || !error.message.includes("ERR_ABORTED")) throw error;
+        await cp.waitForTimeout(1_000);
+        continue;
+      }
       loggedOut = cp.url().includes("/gate");
       if (!loggedOut) await cp.waitForTimeout(3_000);
     }

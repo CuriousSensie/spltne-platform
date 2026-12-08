@@ -15,7 +15,8 @@ spletne.com (../site)      app.spletne.com (apps/admin)          <slug>.spletne.
 | `packages/next-steps` | the block under every site's footer: days left, the offer, an order form with attachments and a "Delete" pop-up; same copy on every preview (`copy.ts`); both post to the admin |
 | `apps/admin` | Mongo-backed control plane: password verify, code resolve, content API, partner UI (sites, access, text editor, publish); emails via Resend |
 | `templates/scaffold` | what every new site starts from |
-| `tools/cli` | `spletne new-site / sync-schema / lint / teardown / create-admin` |
+| `tools/cli` | `spletne new-site / sync-schema / lint / check / teardown / create-admin` (`check` measures the rendered page against the template limits) |
+| `playbook` | template-track flow, rules, section menus and prompts (see `playbook/README.md`) |
 | `e2e` | `pnpm e2e`: whole system on localhost with a real browser (43 checks, `E2E_MONGO=1` runs it against Atlas in a throwaway db) |
 
 ## Everyday use
