@@ -1,0 +1,24 @@
+import type { Content } from "@/lib/types";
+
+/** No legal text or links: the client supplies those (platform rule). */
+export function Footer({ t }: { t: Content }) {
+  const d = t.contact;
+  return (
+    <footer className="footer">
+      <div className="wrap footer__row">
+        <p>© {t.footer.line}</p>
+        <p>
+          <a href={`tel:${d.phoneTel}`}>{d.phoneDisplay}</a>
+          {" · "}
+          <a href={`mailto:${d.email}`}>{d.email}</a>
+          {d.facebookUrl ? (
+            <>
+              {" · "}
+              <a href={d.facebookUrl} rel="noopener noreferrer" target="_blank">{d.facebookLabel}</a>
+            </>
+          ) : null}
+        </p>
+      </div>
+    </footer>
+  );
+}
