@@ -1,2 +1,2 @@
-/** In-page anchors, shared by the header, hero and sections. */
-export const ANCHORS = { main: "vsebina", services: "storitve", process: "postopek", area: "o-nas", faq: "vprasanja", contact: "kontakt" } as const;
+/** In-page anchors, shared by the layout and sections. */
+export const ANCHORS = { main: "vsebina", plan: "plan", why: "zakaj", area: "kje-delamo", faq: "vprasanja", contact: "kontakt" } as const;

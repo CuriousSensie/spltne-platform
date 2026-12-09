@@ -1,6 +1,6 @@
 import type { Content } from "@/lib/types";
 import { ANCHORS } from "@/lib/site";
-import { MailIcon, PhoneIcon, PinIcon } from "./Icons";
+import { Bubbles, MailIcon, PhoneIcon, PinIcon } from "./Icons";
 import { Title } from "./Title";
 
 /** Contact + call to action. No form: phone and e-mail links only. */
@@ -9,6 +9,7 @@ export function Cta({ t }: { t: Content }) {
   const d = t.contact;
   return (
     <section className="section section--blue" id={ANCHORS.contact} data-section="contact" aria-labelledby="cta-h">
+      <Bubbles className="cta__bubbles" />
       <div className="wrap cta">
         <div className="cta__copy">
           <p className="eyebrow">{c.eyebrow}</p>
@@ -19,7 +20,7 @@ export function Cta({ t }: { t: Content }) {
           <li>
             <PhoneIcon />
             <span className="cta__label">{c.phoneLabel}</span>
-            <a className="btn btn--sun" href={`tel:${d.phoneTel}`}>{d.phoneDisplay}</a>
+            <a className="btn btn--sun" href={`tel:${d.phoneTel}`} data-track>{d.phoneDisplay}</a>
           </li>
           <li>
             <MailIcon />

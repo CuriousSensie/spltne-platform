@@ -11,7 +11,7 @@ export function Header({ t }: { t: Content }) {
         <a className="header__brand" href="/" aria-label={t.brand.name}>
           <Image src={logo} alt={t.brand.logoAlt} height={52} priority />
         </a>
-        <a className="btn btn--solid btn--sm" href={`tel:${t.contact.phoneTel}`}>
+        <a className="btn btn--sun btn--sm" href={`tel:${t.contact.phoneTel}`}>
           <PhoneIcon />
           <span>
             {t.brand.callLabel} <strong>{t.contact.phoneDisplay}</strong>

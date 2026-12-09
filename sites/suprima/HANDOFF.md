@@ -1,25 +1,33 @@
-# HANDOFF: suprima preview
+# HANDOFF: Suprima (v2, redone 2026-12-09)
 
-## Status
-Built from the template-track playbook (`playbook/`). Local only: no admin record, no Vercel project, no commit.
-Checks run 2026-12-08: `spletne lint suprima` ok · `pnpm typecheck` ok · `pnpm build` ok · `spletne check suprima` ok (3.3 screens at 1920px, 6 sections, no forms, noindex, no external requests).
+State: built locally and checked, **not committed, not deployed**. The live preview (suprima.spletne.com) still shows v1. After the partner's review: commit, `spletne sync-schema suprima` (the editable fields changed: new `plan` and `why` sections, extended `hero`), then deploy `staging` to the project (or merge to `main`).
 
-## Not done (needs credentials or a decision)
-- `spletne new-site` was not used (no `ADMIN_URL`/`ADMIN_API_KEY`); the folder was copied from the scaffold and `.env.local` has random local secrets. To register it: create the site in the admin, put its `SITE_API_TOKEN`/`SITE_REVALIDATE_TOKEN` into `.env.local`, then `spletne sync-schema suprima`. The dev log shows `[next-steps] ... HTTP 404` until then (expected).
-- Vercel project, firewall, DNS, "Set password".
+## What is on the page (6 sections)
+1. **Hero**: "Čisto po dogovorjenem planu." + who we clean for (chips from their own customer list) + call/e-mail, arched photo with the brand's bubbles and a "v registru od leta 2016" stamp.
+2. **Plan čiščenja** (wow component, dark): tabs Dnevno / Tedensko / Mesečno / Generalno; the real task list (their wording from /storitve) ticks itself with a progress count when scrolled into view. All ticked without JavaScript or with reduced motion; keyboard (arrow keys) and screen-reader (tablist, live count) supported. `src/components/PlanSheet.tsx`.
+3. **Zakaj Suprima**: four pillars from their own values + the one real photo (B&W, graded aqua).
+4. **Kje delamo**: where, registry year, 10 reference logos (their claim).
+5. **FAQ** (5 questions), **6. Kontakt** (tel/mailto only).
 
-## MISSING
-Legal name and registry data, opening hours, headcount, any real photos of their work, own process description.
+Design system "Prima": ink navy / logo blue / bubble aqua on paper, glove yellow only on call buttons, tick mint only on dark. Fraunces + Instrument Sans (self-hosted). Different from v1 (Bricolage + Albert, blue gradients).
 
-## DEFAULT
-"How it works" steps (derived from their inquiry page, see RESEARCH.md).
+## Check output (`spletne check suprima`)
+`check ok`. 3.9 screens at 1920px (4221px), 7.3 on mobile; 6 sections; no forms; noindex; no external requests. `spletne lint`, `pnpm typecheck`, `pnpm build` clean. Screenshots checked at 1440 and 390 by eye.
 
-## Company's own claims, confirm with them
-"7 let izkušenj", the 10 reference logos (third-party trademarks shown on their own site; confirm they may be shown and that each is a real client), eco products and modern technology (FAQ), "po celi dolenjski regiji in širše". Left out: the "5 zvezdična ocena" counter.
+## MISSING (not on the page)
+Opening hours · towns served beyond "Dolenjska in širše" (the `areas` list is empty on purpose) · headcount · certificates (none found) · testimonials (none exist anywhere) · insurance · response time · prices · equipment/product names · vector logo (their PNG is soft, ask for a vector) · more real photos.
 
-## Images
-- Hero photo is the stock photo from their own site (a person mopping a corridor). Per `RULES.md` replace it with an AI-generated or real photo before this goes to the client.
-- Logo is a crop of their low-resolution PNG (941px wide); ask for a vector.
+## STOCK / real photos
+- **Real:** `src/assets/ekipa.jpg` (staff member in a Suprima jacket next to a van; only real photo, 540px, B&W). Shown at about 340px. **Ask the client for OK**, a person is in it; no name or caption is used.
+- **Stock (replace when real photos exist):** `src/assets/hero.jpg` (blue spray bottle and yellow gloves; it is on the company's own site, so it counts as stock). No people stock photos used. No AI generator was available.
+- Reference logos are theirs; some are tiny (SŽ ŽIP 140px).
 
-## Open copy questions (native speaker)
-Short sentences were rewritten from their text. Their "odnos smeti" (a typo) became "odnašanje smeti"; please check that and the FAQ answers.
+## Company CLAIMS to confirm
+"po celi dolenjski regiji in širše" · "Spoštujemo roke in obljube" · eco products, modern equipment, strojno čiščenje · the task lists per frequency (adapted from /storitve; "Osnovno čiščenje: obseg, dogovorjen z vami" is our wording) · the 10 reference logos and the number 10 (need permission and contacts) · "Od pisarne do laboratorija" (their list incl. bolnišnice, laboratoriji).
+Registry fact (VERIFIED, AJPES/Bizi): registered 1 Oct 2016, owner Simon Judež s.p. The old site's "7 let izkušenj" is not used (it conflicts with the registry).
+
+## Differences from the brief
+None. Backups not built: "Kako poteka" (3 default steps), Dolenjska map (needs the towns).
+
+## Next
+Partner review of the page and `BRIEF.md`. Slovenian copy has not had a native-speaker check yet.

@@ -1,21 +1,58 @@
 import {
   areaSection, brandSection, contactDetailsSection, ctaSection, defineContent, faqSection, footerSection,
-  heroSection, metaSection, processSection, referencesSection, section, servicesSection,
+  list, metaSection, referencesSection, section, text, title,
 } from "@spletne/content";
 
 /**
  * Every visible string on this site lives here, so the partner can edit it in the admin.
- * Sections come from the shared template schemas (`@spletne/content` sections.ts); the copy below
- * is from suprima-cistilni-servis.si (crawled 8 Dec 2026), shortened. Sources and gaps: RESEARCH.md.
+ * Copy is written in Slovenian for Suprima's ideal customer (property managers and business owners in
+ * Dolenjska); facts and sources: RESEARCH.md, POSITIONING.md, BRIEF.md. Task wording in the plan is from
+ * suprima-cistilni-servis.si/storitve (the company's own claims). Nothing here is invented: no
+ * testimonials, certificates, hours, prices or ratings exist, so none are shown.
+ *
+ * Hero and plan are local schemas (they carry the signature component's own fields); the rest comes from
+ * the shared template sections in `@spletne/content`.
  */
 export const content = defineContent(
   section("Website", {
     meta: metaSection(),
     brand: brandSection(),
     contact: contactDetailsSection(),
-    hero: heroSection(),
-    services: servicesSection(),
-    process: processSection(),
+    hero: section("Hero", {
+      eyebrow: text("Small line above the heading", { max: 50 }),
+      title: title("Heading"),
+      sub: text("Subtitle", { multiline: true, max: 220 }),
+      primaryCta: text("Main button (phone)", { max: 40 }),
+      secondaryCta: text("Second button (e-mail)", { max: 40 }),
+      chips: list("Who we clean for", text("Customer type", { max: 30 }), 6),
+      badgeLabel: text("Stamp: small line", { max: 30 }),
+      badgeValue: text("Stamp: main line", { max: 30 }),
+      photoAlt: text("Photo alt text", { max: 160 }),
+    }),
+    plan: section("Cleaning plan (signature section)", {
+      eyebrow: text("Small line above the heading", { max: 40 }),
+      title: title("Heading"),
+      intro: text("Intro", { multiline: true, max: 200 }),
+      sheetLabel: text("Checklist label", { max: 30 }),
+      progressOf: text("Progress: word between the numbers", { max: 10 }),
+      progressDone: text("Progress: word after the numbers", { max: 30 }),
+      groups: list(
+        "Frequencies (tabs)",
+        section("Frequency", {
+          name: text("Tab name", { max: 24 }),
+          lead: text("One-line description", { max: 120 }),
+          items: list("Tasks", section("Task", { name: text("Task", { max: 40 }), body: text("Detail", { max: 140 }) }), 6),
+        }),
+        4,
+      ),
+    }),
+    why: section("Why Suprima", {
+      eyebrow: text("Small line above the heading", { max: 40 }),
+      title: title("Heading"),
+      body: text("Text", { multiline: true, max: 300 }),
+      items: list("Points", section("Point", { name: text("Title", { max: 40 }), body: text("Detail", { max: 160 }) }), 4),
+      photoAlt: text("Photo alt text", { max: 160 }),
+    }),
     area: areaSection(),
     references: referencesSection(),
     faq: faqSection(),
@@ -26,7 +63,7 @@ export const content = defineContent(
     meta: {
       title: "Suprima – čistilni servis Novo mesto",
       description:
-        "Čistilni servis Suprima iz Novega mesta: redno in generalno čiščenje poslovnih in večstanovanjskih prostorov po vsej Dolenjski. Pokličite 040 808 660.",
+        "Suprima, čistilni servis iz Novega mesta: redno in generalno čiščenje poslovnih in večstanovanjskih prostorov po vsej Dolenjski. Pokličite 040 808 660.",
     },
     brand: {
       name: "Suprima",
@@ -44,58 +81,89 @@ export const content = defineContent(
       facebookUrl: "https://www.facebook.com/suprimacistilniservis/",
     },
     hero: {
-      eyebrow: "Čistilni servis Novo mesto",
-      title: { before: "Čisto. Enostavno. ", em: "Prima." },
-      sub: "Redno in generalno čiščenje poslovnih in večstanovanjskih prostorov po vsej Dolenjski. Pokličite in povejte, kaj potrebujete.",
-      primaryCta: "Pokličite",
+      eyebrow: "Čistilni servis, Novo mesto",
+      title: { before: "Čisto po ", em: "dogovorjenem planu", after: "." },
+      sub: "Redno in generalno čiščenje poslovnih in večstanovanjskih prostorov po vsej Dolenjski. Povejte, kaj in kako pogosto, plan pa uskladimo z vami.",
+      primaryCta: "Pokličite nas",
       secondaryCta: "Pišite nam",
-      photoAlt: "Čistilka z mopom čisti hodnik",
+      chips: ["Pisarne", "Večstanovanjske stavbe", "Trgovine", "Gostinski lokali", "Industrijski objekti"],
+      badgeLabel: "V registru",
+      badgeValue: "od leta 2016",
+      photoAlt: "Modra razpršilka in rumene gumijaste rokavice na beli mizi",
     },
-    services: {
-      eyebrow: "Storitve",
-      title: { before: "Redno in ", em: "generalno", after: " čiščenje" },
-      intro: "Obseg in pogostost prilagodimo vašemu prostoru.",
+    plan: {
+      eyebrow: "Plan čiščenja",
+      title: { before: "Vidite, kaj se ", em: "počne", after: " in kako pogosto" },
+      intro: "Izberite pogostost in poglejte, kaj običajno zajema posamezno čiščenje. Plan za vaš prostor uskladimo skupaj.",
+      sheetLabel: "Kontrolni seznam",
+      progressOf: "od",
+      progressDone: "opravljeno",
       groups: [
         {
-          name: "Redno čiščenje",
-          lead: "Za poslovne in večstanovanjske prostore.",
+          name: "Dnevno",
+          lead: "Za pisarne, trgovine in skupne prostore, ki morajo biti čisti vsak dan.",
           items: [
-            { name: "Dnevno", body: "Sesanje in brisanje tal, odnašanje smeti, kuhinje, kopalnice in sanitarije." },
-            { name: "Tedensko", body: "Brisanje prahu in odstranjevanje pajčevine." },
-            { name: "Mesečno", body: "Steklene površine, kleti, podstrešja in druge posebne naloge." },
+            { name: "Tla", body: "Pometanje ali sesanje, nato brisanje tal." },
+            { name: "Smeti", body: "Odnašanje smeti in menjava vrečk v koših." },
+            { name: "Kuhinje", body: "Čiščenje kuhinj." },
+            { name: "Kopalnice in sanitarije", body: "Čiščenje kopalnic in sanitarij." },
+            { name: "Sanitarna oprema", body: "Nameščanje sanitarne opreme." },
           ],
         },
         {
-          name: "Generalno čiščenje",
-          lead: "Temeljito čiščenje, ko je treba več.",
+          name: "Tedensko",
+          lead: "Osnovno čiščenje, dopolnjeno z odstranjevanjem prahu in pajčevin.",
+          items: [
+            { name: "Osnovno čiščenje", body: "Obseg, dogovorjen z vami." },
+            { name: "Prah", body: "Brisanje prahu." },
+            { name: "Pajčevine", body: "Ometanje pajčevin." },
+          ],
+        },
+        {
+          name: "Mesečno",
+          lead: "Temeljitejše vzdrževalno čiščenje.",
+          items: [
+            { name: "Stekla", body: "Čiščenje stekel." },
+            { name: "Kleti", body: "Čiščenje kleti." },
+            { name: "Podstrešja", body: "Čiščenje podstrešij." },
+            { name: "Posebne naloge", body: "Druge naloge, dogovorjene z vami." },
+          ],
+        },
+        {
+          name: "Generalno",
+          lead: "Temeljito, strojno čiščenje, ko je treba začeti znova.",
           items: [
             { name: "Po selitvi ali obnovi", body: "Odstranjevanje gradbenega prahu in umazanije." },
-            { name: "Pomladansko", body: "Okna, nadstreški, žaluzije in garaže." },
+            { name: "Pomladansko", body: "Pranje oken, nadstreškov in žaluzij, ribanje garaž." },
             { name: "Posebni prostori", body: "Kuhinje, bolnišnice, laboratoriji in industrijski objekti." },
-            { name: "Po dogodkih", body: "Prireditve, zabave in konference." },
-            { name: "V večjih presledkih", body: "Temeljito strojno čiščenje, na primer enkrat letno." },
+            { name: "Po dogodkih", body: "Čiščenje po prireditvah, zabavah in konferencah." },
+            { name: "V večjih presledkih", body: "Strojno čiščenje enkrat letno ali občasno." },
           ],
         },
       ],
     },
-    process: {
-      eyebrow: "Kako delamo",
-      title: { before: "Od klica do ", em: "čistih prostorov" },
-      steps: [
-        { name: "Povejte, kaj potrebujete", body: "Vrsta storitve, naslov, velikost prostora in želena pogostost. Dovolj je klic ali e-pošta." },
-        { name: "Prejmete ponudbo", body: "Po prejemu povpraševanja se čim prej odzovemo s ponudbo, prilagojeno vašim prostorom." },
-        { name: "Čistimo po dogovoru", body: "Dnevno, tedensko, mesečno ali enkratno, kot ste se dogovorili." },
+    why: {
+      eyebrow: "Zakaj Suprima",
+      title: { before: "Domače podjetje, ki ", em: "drži besedo" },
+      body: "Smo čistilno podjetje iz Novega mesta in delamo po vsej Dolenjski. Čiščenje prilagodimo vašemu prostoru, ne obratno.",
+      items: [
+        { name: "Plan po vaše", body: "Skupaj določimo, kaj, kje in kako pogosto čistimo." },
+        { name: "Roke in obljube", body: "Spoštujemo dogovorjene roke in obljube, ki jih damo strankam." },
+        { name: "Od pisarne do laboratorija", body: "Čistimo poslovne in večstanovanjske prostore, kuhinje, bolnišnice in industrijske objekte." },
+        { name: "Prijazno do okolja", body: "Uporabljamo okolju prijazne čistilne izdelke in sodobno opremo." },
       ],
+      photoAlt: "Sodelavka Suprime v službeni jakni ob belem kombiju",
     },
     area: {
-      eyebrow: "O nas",
+      eyebrow: "Kje delamo",
       title: { before: "Iz Novega mesta po ", em: "vsej Dolenjski" },
-      body: "Smo čistilno podjetje iz Novega mesta. Profesionalno čiščenje in vzdrževanje prostorov izvajamo po celi dolenjski regiji in širše. Naše vrednote so kakovost, zanesljivost, prilagodljivost in trajnost.",
-      areasLabel: "Kje delamo",
-      areas: ["Novo mesto", "Dolenjska", "In širše"],
+      body: "Naš sedež je Podbreznik 106 v Novem mestu. Delamo po celi dolenjski regiji in širše. Pokličite in povejte, kje potrebujete čiščenje.",
+      areasLabel: "",
+      areas: [],
       facts: [
-        { label: "Sedež", value: "Podbreznik 106, Novo mesto" },
-        { label: "Izkušnje", value: "7 let" },
+        { label: "V registru", value: "od leta 2016" },
+        { label: "Območje dela", value: "Dolenjska in širše" },
+        { label: "Referenčni naročniki", value: "10" },
       ],
     },
     references: {
@@ -110,29 +178,33 @@ export const content = defineContent(
       title: { before: "Pogosta ", em: "vprašanja" },
       items: [
         {
-          q: "Za koga čistite?",
-          a: "Za podjetja, pisarne, trgovine, industrijske objekte, gostinske lokale in večstanovanjske stavbe. Čistimo tudi domove.",
+          q: "Kaj zajema redno čiščenje?",
+          a: "Dnevno, tedensko ali mesečno vzdrževanje čistoče: tla, smeti, kuhinje in sanitarije, prah, stekla in druge naloge. Točen obseg določimo skupaj z vami.",
         },
         {
-          q: "Kaj je razlika med rednim in generalnim čiščenjem?",
-          a: "Redno čiščenje vzdržuje prostore dnevno, tedensko ali mesečno. Generalno je temeljitejše in občasno, na primer po obnovi ali enkrat letno.",
+          q: "Kaj je generalno čiščenje?",
+          a: "Temeljito, strojno čiščenje po obnovi ali selitvi, pomladansko čiščenje, čiščenje posebnih prostorov in čiščenje po dogodkih. Izvedemo ga tudi enkrat letno ali občasno.",
         },
         {
-          q: "Ali uporabljate okolju prijazne izdelke?",
-          a: "Da. Uporabljamo okolju prijazne čistilne izdelke in sodobno tehnologijo.",
+          q: "Kaj moram povedati za ponudbo?",
+          a: "Vrsto storitve, naslov, velikost prostora in želeno pogostost. Dovolj je klic ali e-pošta, odzovemo se čim prej.",
         },
         {
-          q: "Iščete zaposlitev v čiščenju?",
-          a: "Če imate izkušnje, ste zanesljivi in skrbni za podrobnosti, nam pišite ali nas pokličite. Ponujamo prilagodljiv urnik.",
+          q: "Kje delate?",
+          a: "Iz Novega mesta po celi dolenjski regiji in širše. Pokličite in povejte, kje potrebujete čiščenje.",
+        },
+        {
+          q: "Iščete sodelavce?",
+          a: "Če imate izkušnje, ste zanesljivi in skrbni za podrobnosti, nam pišite na info@suprima-cistilni-servis.si. Ponujamo prilagodljiv urnik.",
         },
       ],
     },
     cta: {
       eyebrow: "Kontakt",
-      title: { before: "Povejte nam, ", em: "kaj potrebujete" },
-      body: "Pokličite ali pišite. Odzovemo se s ponudbo, prilagojeno vašemu prostoru.",
-      phoneLabel: "Telefon",
-      emailLabel: "E-pošta",
+      title: { before: "Povejte, kaj ", em: "potrebujete", after: "." },
+      body: "Pokličite ali pišite: vrsta čiščenja, naslov, velikost prostora in pogostost. Odzovemo se s ponudbo.",
+      phoneLabel: "Pokličite",
+      emailLabel: "Pišite",
       addressLabel: "Naslov",
     },
     footer: { line: "Čistilni servis Suprima, Novo mesto" },
