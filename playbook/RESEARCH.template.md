@@ -18,7 +18,13 @@ Date: <YYYY-MM-DD>. Status: VERIFIED = read from the company's own site/registry
 - Values / claims: …  (each tagged CLAIM)
 - Distinctive: … (or none)
 
-## Assets
+## Testimonials / quotes (verbatim, with source URL; only what they show themselves)
+-
+
+## Certificates, standards, awards
+-
+
+## Assets (list EVERY real photo found: site, Facebook, brochures)
 | File | What | Real photo of their work? | Use |
 |---|---|---|---|
 

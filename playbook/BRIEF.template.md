@@ -15,14 +15,15 @@ Phone · e-mail · address · region · one-line what they do · the 2-3 stronge
 **Backups (2):** A) … B) …
 **Partner:** cross out one section above; optionally promote a backup or ask "add one of your own choice".
 
-## Look
-Colours from the logo (hex) · type pairing · hero idea · what must differ from `sites/*` already built.
+## Look and wow
+Design system for *this* company: palette (logo + neighbours, hex) · type pairing · shape language · motif · hero idea · what must differ from `sites/*` already built.
+**Wow component:** the one signature component, where it sits, which real assets it needs, what it does on mobile.
 
 ## Copy
-Final Slovenian copy per section (short sentences; reuse their wording where good). Becomes `content.ts` defaults.
+Final copy per section, **written in Slovenian from the start** (formal "vi"; no English draft). It sells to the ideal customer: why us, why not the alternatives, proof, pride, where we work. Real testimonials verbatim only. Short sentences; reuse their good wording. Becomes `content.ts` defaults.
 
 ## Images
-Own photos available · AI images to generate (shot list) · stop-gaps in use.
+Real photos found (file, what, use) · AI images to generate, if any · stock fallbacks in use (flag each).
 
 ## MISSING / DEFAULT / CLAIM
 Lists that will be repeated in `HANDOFF.md`.

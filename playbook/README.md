@@ -1,6 +1,10 @@
 # Template track playbook
 
-For micro companies where the chance of a sale is lower, or price decides. Standardise **content and process**, not appearance: the same section menu, data fields and rules on every site; layout, colour and composition are free. Two sites from this track should not look like the same studio made them.
+For micro companies where the chance of a sale is lower, or price decides.
+
+**What is generic:** only the *choice of blocks*. Per vertical there is a menu of 9-10 blocks (`verticals/*.md`); each site gets the 5-7 that fit that business, not all of them. The admin fields (`sections.ts`) and the hard limits (`RULES.md`) are shared too, so the partner learns one editor and the check can measure every site.
+
+**What is never generic:** the design, the design system, the hero device, the copy and the story. Each site is designed for that business and for its ideal customer, to help it sell. Every site needs a **wow factor**: one signature component or interaction that only fits this company (`WOW.md`). A plain, tidy, interchangeable page is a failed build, even if every check is green. Two sites from this track must not look like the same studio made them.
 
 The bespoke track (big, well-funded clients such as Commex) is separate and unchanged: long per-site `MASTER-PROMPT.md`, higher price. Nothing here applies to it, except that its limits are now `RULES.md` too when it is next reworked.
 
@@ -8,7 +12,7 @@ The bespoke track (big, well-funded clients such as Commex) is separate and unch
 
 | Step | Who | What |
 |---|---|---|
-| 1 | Claude, `prompts/1-research.md` | Input: company name (+ URL if known). Crawl, fill `RESEARCH.md`, collect photos, **pick 6 sections** from the vertical's menu, name 2 backups, write `BRIEF.md`. |
+| 1 | Claude + research agents, `prompts/1-research.md` | Input: company name (+ URL if known). Agents crawl and research (own site, Facebook, registry, competitors, customer motives), collect the real photos, fill `RESEARCH.md` + `POSITIONING.md`. Claude **picks 6 sections** from the menu, names 2 backups, proposes the wow component and writes `BRIEF.md` with the final **Slovenian** copy. |
 | 2 | Partner | Reads only `BRIEF.md`. Crosses out the weakest section, optionally promotes a backup or asks for "one more of your own choice", fixes facts. |
 | 3 | Claude, `prompts/2-build.md` | Scaffold `sites/<slug>`, build, run `spletne lint` + `spletne check` + typecheck + build, write `HANDOFF.md`. Stop and report. |
 
@@ -18,7 +22,8 @@ Why the backups: dropping a generic section and adding a specific one is what ma
 
 - `RULES.md`: every hard limit. Enforced by `spletne check <slug>` where it can be measured.
 - `verticals/<trade>.md`: the section menu for one trade (`cleaning.md`). Building, painting, stonework etc. become new files here, not new playbooks.
-- `RESEARCH.template.md`, `BRIEF.template.md`: short, fill-in.
+- `WOW.md`: how to get a signature component inside the limits.
+- `RESEARCH.template.md`, `POSITIONING.template.md`, `BRIEF.template.md`: short, fill-in.
 - `prompts/`: the two prompts, ready to paste.
 - Text schemas: `packages/content/src/sections.ts` (shared admin fields per section).
 - Reference build: `sites/suprima` (first template site; copy its structure, not its look).

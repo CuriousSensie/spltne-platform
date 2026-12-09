@@ -25,20 +25,24 @@ Mark every section `<section data-section="name">` inside `<main>`; the check me
 - **Facts only from the company's own site, brochures, registries and sources tied to the company.** No invented reviews, certificates, years, clients, numbers or results. Self-claims are allowed when attributed to the company's own site; log them in `HANDOFF.md` ("company's own claims, confirm"). A number the company shows without any basis (e.g. "5-star rating") is left out.
 - **Missing information**: leave it off the page (hide the field or section), and list it under `MISSING` in `HANDOFF.md`. Nothing visible says "MISSING" on a client preview, and no lorem or dead links ship (`CLAUDE.md`).
 - Default content is allowed where the company's real process is unknown (e.g. 3-step "how it works"). Mark it `DEFAULT` in `HANDOFF.md`.
-- Slovenian, formal "vi", unless the brief says otherwise.
+- **Slovenian only, written natively.** All copy is composed in Slovenian from the start (formal "vi" unless the brief says otherwise). Never draft in English and translate. Admin field labels stay English.
+- **Quotes / testimonials: use them when the company shows them on its own site or Facebook**, verbatim, with the name or company exactly as they give it. Never write or "improve" one.
+- **Copy sells for this business**, it is not a description of it. It answers: who is the ideal customer, why this company and not the alternatives (another cleaning firm, an in-house cleaner, doing it yourself), what they are proud of, certificates and standards they hold, how good the work is (proof, not adjectives), where they operate. Every claim is a fact, a company CLAIM (logged) or left out.
 
 ## Images
 
-1. The company's own photos, if they are real photos of their work.
-2. Otherwise hyper-realistic AI-generated images made for this company.
-3. Never stock photos or pictures from other sites. Stock found on the company's own site is still stock: use it only as a stop-gap, flag it in `HANDOFF.md`, and replace it.
+1. **The company's own real photos first** (their site, Facebook, brochures): work, team, vehicles, premises. Reuse as many as are good enough, cropped and graded to fit the design. A real photo beats a prettier fake.
+2. If real photos run short: hyper-realistic AI-generated images made for this company, if an image generator is available.
+3. If still short: stock photos are allowed as a **fallback**, never as the first choice and never from other companies' sites. Stock that the company itself uses on its site counts as stock. Flag every stock image in `HANDOFF.md` as "replace when real photos exist".
+4. Never present a stock or generated image as the company's own work (no fake before/after, no fake team).
 - Imported from `src/assets` (platform rule); alt text in `content.ts`.
 - Reference logos on the company's own site are the company's claim: list them in `HANDOFF.md`.
 
 ## Design
 
 - Colours from the logo plus complementary shades.
-- Reads as a professional agency site, not a template. Vary composition, hero device, section rhythm and type pairing between sites.
+- Reads as a professional agency site, not a template: custom design system per site (palette beyond the logo's raw colours, type pairing, spacing rhythm, shapes, motion), designed for this business's ideal customer.
+- **One wow component per site** (`WOW.md`), inside the limits above. Vary composition, hero device and section rhythm between sites.
 - Concise, conversion-focused copy.
 
 ## Preview safety (platform)
