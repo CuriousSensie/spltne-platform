@@ -9,7 +9,7 @@ export function Header({ t }: { t: Content }) {
     <header className="header">
       <div className="wrap header__row">
         <a className="header__brand" href="/" aria-label={t.brand.name}>
-          <Image src={logo} alt={t.brand.logoAlt} height={56} priority />
+          <Image src={logo} unoptimized alt={t.brand.logoAlt} height={48} preload />
         </a>
         <a className="btn btn--sm" href={`tel:${t.contact.phoneTel}`} data-track>
           <PhoneIcon />

@@ -26,39 +26,28 @@ export function PinIcon() {
   );
 }
 
-export function LockIcon() {
+export function Glint() {
   return (
-    <svg {...base} viewBox="0 0 24 24" width="22" height="22">
-      <rect x="4.5" y="10.5" width="15" height="10" rx="2" />
-      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    <svg aria-hidden="true" viewBox="0 0 60 56" width="60" height="56" fill="currentColor">
+      <path d="M22 8Q24 29 44 32Q24 34 22 56Q20 34 0 32Q20 29 22 8M48 0Q49 12 60 13Q49 14 48 26Q47 14 36 13Q47 12 48 0"/>
     </svg>
   );
 }
 
-export function TickIcon() {
+export function Pointer() {
   return (
-    <svg {...base} strokeWidth={3} viewBox="0 0 24 24" width="16" height="16">
-      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    <svg {...base} viewBox="0 0 50 104" width="50" height="104" strokeWidth="2.5" preserveAspectRatio="none">
+      <path d="M32 3C10 9 7 36 23 35S29 11 13 29Q-10 53 29 98M13 94 31 100 31 81" />
     </svg>
   );
 }
 
-/** The logo's water drop, as a plain shape (tip up, round belly). */
-export const DROP_PATH = "M50 4C50 4 12 46 12 68a38 38 0 0 0 76 0C88 46 50 4 50 4Z";
-
-export function DropMark({ className }: { className?: string }) {
+export function Lock() {
   return (
-    <svg className={className} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-      <path d={DROP_PATH} fill="currentColor" />
-    </svg>
-  );
-}
-
-/** Four-point sparkle, as in the logo. */
-export function Sparkle({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M12 0c.8 6.4 4.6 10.2 12 12-7.4 1.8-11.2 5.6-12 12-.8-6.4-4.6-10.2-12-12 7.4-1.8 11.2-5.6 12-12Z" fill="currentColor" />
+    <svg {...base} viewBox="0 0 48 48" width="48" height="48" strokeWidth="3">
+      <rect x="8" y="18" width="32" height="26" rx="6" fill="#ffda38" />
+      <path d="M14 18v-5a10 10 0 0 1 20 0v5M24 30v6"/>
+      <circle cx="24" cy="29" r="2" fill="currentColor"/>
     </svg>
   );
 }

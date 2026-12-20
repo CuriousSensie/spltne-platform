@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic"; // content is fetched per request (cache
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getContent();
   return {
-    title: t.meta.title,
-    description: t.meta.description,
+    title: t.snippet.title,
+    description: t.snippet.description,
     robots: { index: false, follow: false, nocache: true },
   };
 }
@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <a className="skip" href={`#${ANCHORS.main}`}>{t.brand.skip}</a>
         <Header t={t} />
-        <main id={ANCHORS.main}>{children}</main>
+        <main id={ANCHORS.main} tabIndex={-1}>{children}</main>
         <Footer t={t} />
         {/* Our fixed "next steps" block (delete / reserve), the same on every preview. Keep it last, after the footer. */}
         <NextSteps options={nextStepsOptions} submit={submitRequest} />

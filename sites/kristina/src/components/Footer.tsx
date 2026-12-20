@@ -8,8 +8,8 @@ export function Footer({ t }: { t: Content }) {
   return (
     <footer className="footer">
       <div className="wrap footer__row">
-        <Image className="footer__logo" src={logo} alt="" height={44} />
-        <p>© {t.footer.line}</p>
+        <Image className="footer__logo" src={logo} unoptimized alt="" height={44} />
+        <p>© {t.imprint.line}</p>
         <p>
           <a href={`tel:${d.phoneTel}`}>{d.phoneDisplay}</a>
           {" · "}
