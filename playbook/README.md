@@ -20,6 +20,7 @@ Why the backups: dropping a generic section and adding a specific one is what ma
 
 ## Files
 
+- `CODEX.md`: the required runbook when Codex builds (preflight, staged agents, screenshot review). `references/`: the visual bar.
 - `RULES.md`: every hard limit. Enforced by `spletne check <slug>` where it can be measured.
 - `verticals/<trade>.md`: the section menu for one trade (`cleaning.md`). Building, painting, stonework etc. become new files here, not new playbooks.
 - `WOW.md`: how to get a signature component inside the limits.

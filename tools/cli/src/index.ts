@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { api, apiConfig } from "./api";
 import { lintSite } from "./lint";
 import { measure, startDev } from "./check";
+import { doctor, shots } from "./preview";
 import { evaluate } from "./rules";
 import {
   SLUG_RE, copyScaffold, exists, newSessionSecret, removeDir, writeEnvFile, type SiteEnv,
@@ -19,6 +20,8 @@ const USAGE = `spletne <command>
   sync-schema <slug>        push src/content.ts schema + defaults to the admin
   lint <slug>               fail on hard-coded visible text in JSX
   check <slug> [--url U] [--port N]  measure the rendered page against the template limits (starts next dev unless --url)
+  doctor [--url U]          can this shell run a dev server, Chromium and reach the client's site
+  shots <slug> [--url U] [--port N]  screenshots (full + screen tiles) into sites/<slug>/.shots
   teardown <slug> --yes     delete Vercel project + mark deleted + remove folder
   sync-codes [--apply]      make every preview's spletne.com code equal its password (dry run without --apply)
   create-admin <email>      create a partner login (password printed once)
@@ -106,6 +109,22 @@ async function main(): Promise<void> {
         const errors = findings.filter((f) => f.level === "error").length;
         if (errors) throw new Error(`${errors} rule violation(s)`);
         console.log("check ok");
+      } finally {
+        dev?.stop();
+      }
+      return;
+    }
+    case "doctor": {
+      const results = await doctor(values.url);
+      for (const r of results) console.log(`${r.ok ? "OK  " : "FAIL"}  ${r.name}: ${r.detail}`);
+      if (results.some((r) => !r.ok)) throw new Error("Stop: fix the environment before building (playbook/CODEX.md, step 0). A site that cannot be seen cannot be finished.");
+      return;
+    }
+    case "shots": {
+      const slug = needSlug(arg);
+      const dev = values.url ? null : await startDev(siteDir(slug), Number(values.port ?? 3290));
+      try {
+        for (const file of await shots(values.url ?? (dev as { url: string }).url, join(siteDir(slug), ".shots"))) console.log(file);
       } finally {
         dev?.stop();
       }

@@ -14,7 +14,17 @@ const MEASURE_SCRIPT = `(() => {
     id: el.getAttribute("data-section") || el.id || el.tagName.toLowerCase(),
     height: el.getBoundingClientRect().height,
     tall: (el.getAttribute("data-tall") || "").trim() || null,
+    media: [...el.querySelectorAll("img, svg, canvas, video")].filter((e) => { const r = e.getBoundingClientRect(); return r.width >= 64 && r.height >= 64; }).length,
+    controls: el.querySelectorAll("button, details, input[type=range], [role=slider], [role=tab]").length,
+    surfaces: [...el.querySelectorAll("*")].filter((e) => {
+      const r = e.getBoundingClientRect();
+      if (r.width * r.height < 3000) return false;
+      const c = getComputedStyle(e);
+      return c.backgroundColor !== "rgba(0, 0, 0, 0)" || c.backgroundImage !== "none" || c.boxShadow !== "none"
+        || ["Top", "Right", "Bottom", "Left"].every((k) => parseFloat(c["border" + k + "Width"]) > 0 && c["border" + k + "Style"] !== "none");
+    }).length,
   }));
+  const header = document.querySelector("header");
   const texts = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -34,6 +44,8 @@ const MEASURE_SCRIPT = `(() => {
     overflowX: document.documentElement.scrollWidth > window.innerWidth + 1,
     h1Count: document.querySelectorAll("h1").length,
     headerLinks: document.querySelectorAll("header a").length,
+    headerImage: !!header && [...header.querySelectorAll("img")].some((i) => i.getBoundingClientRect().width > 16),
+    wordmarkReason: (header && (header.getAttribute("data-wordmark") || "").trim()) || null,
     formControls: [...document.querySelectorAll("form, input, textarea, select")].filter((e) => !e.closest(NEXT) && !e.closest("nextjs-portal")).map((e) => e.tagName.toLowerCase()),
     imagesWithoutAlt: [...document.images].filter((i) => !i.closest(NEXT) && !i.hasAttribute("alt")).length,
     robotsMeta: (document.querySelector('meta[name="robots"]') || {}).content || null,
@@ -47,7 +59,7 @@ const VIEWPORTS = [
   { name: "mobile", width: 390, height: 844 },
 ] as const;
 
-function chromePath(): string {
+export function chromePath(): string {
   const fromEnv = process.env["CHROME_PATH"];
   if (fromEnv) return fromEnv;
   const root = join(homedir(), ".cache/ms-playwright");
@@ -57,7 +69,7 @@ function chromePath(): string {
 }
 
 interface InPage extends Omit<ViewportMeasure, "name" | "width" | "height"> {
-  h1Count: number; headerLinks: number; formControls: string[]; imagesWithoutAlt: number;
+  h1Count: number; headerLinks: number; headerImage: boolean; wordmarkReason: string | null; formControls: string[]; imagesWithoutAlt: number;
   robotsMeta: string | null; visibleText: string;
 }
 
@@ -87,7 +99,7 @@ export async function measure(url: string): Promise<PageMeasure> {
     }
     if (!first) throw new Error("No viewport measured");
     return {
-      robotsMeta: first.robotsMeta, robotsHeader, formControls: first.formControls, headerLinks: first.headerLinks, h1Count: first.h1Count,
+      robotsMeta: first.robotsMeta, robotsHeader, formControls: first.formControls, headerLinks: first.headerLinks, headerImage: first.headerImage, wordmarkReason: first.wordmarkReason, h1Count: first.h1Count,
       externalRequests: external, visibleText: first.visibleText, imagesWithoutAlt: first.imagesWithoutAlt, viewports,
     };
   } finally {

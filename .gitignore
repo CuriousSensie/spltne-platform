@@ -8,3 +8,5 @@ dist
 
 
 *.md
+!/playbook/CODEX.md
+.shots/

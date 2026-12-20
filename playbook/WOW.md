@@ -12,7 +12,6 @@ A template-track site must not look like a template. The blocks are chosen from 
 ## Signature ideas (pick one, or invent a better one for the company)
 - **Interactive "what we clean" explorer**: tabs/hotspots over a real photo or a drawn floor plan; each space shows what is done and how often.
 - **Before / after slider** with the company's own real photos (only when they exist).
-- **"Your week with us" schedule strip**: shows daily / weekly / monthly cleaning as a visual calendar.
 - **Trust wall**: client logos with the reference story, one tap to expand.
 - **Checklist reveal**: the actual cleaning checklist ticking itself as you scroll.
 - **Region map** of where they work, drawn as simple SVG, with distances from their base.

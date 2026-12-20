@@ -11,6 +11,13 @@ export const LIMITS = {
   warnScreensMobile: 14,
   fontPx: { h1: 64, h2: 40, h3: 28, h4: 28, h5: 28, h6: 28, text: 18 },
   maxHeaderLinks: 2,
+  /**
+   * Visual floor. A section is "text only" with no image or drawing of 64px+, no control and fewer than this many
+   * boxed surfaces (background, shadow or full border). Fitted on built sites: thin pages had 3-6, good ones 0-1.
+   * A backstop against blind or lazy builds, not a measure of design quality.
+   */
+  minSurfaces: 4,
+  maxTextOnlySections: 2,
 } as const;
 
 /** Phrases that must never appear in visible text. */
@@ -19,7 +26,15 @@ export const BANNED_PHRASES: { name: string; re: RegExp }[] = [
   { name: "brezplačna ponudba / ogled (Slovenian Free Quote)", re: /brezpla[čc]n\p{L}*\s+(ponudb|ogled)\p{L}*/iu },
 ];
 
-export interface SectionMeasure { id: string; height: number; tall: string | null }
+export interface SectionMeasure {
+  id: string;
+  height: number;
+  tall: string | null;
+  /** img / svg / canvas / video at least 64x64. */
+  media: number;
+  controls: number;
+  surfaces: number;
+}
 export interface TextMeasure { tag: string; px: number; text: string }
 export interface ViewportMeasure {
   name: string;
@@ -37,6 +52,9 @@ export interface PageMeasure {
   /** form / input / textarea / select outside the shared next-steps block. */
   formControls: string[];
   headerLinks: number;
+  headerImage: boolean;
+  /** `data-wordmark="reason"` on <header>: the client has no logo file. */
+  wordmarkReason: string | null;
   h1Count: number;
   externalRequests: string[];
   visibleText: string;
@@ -54,6 +72,8 @@ export function fontCap(tag: string): number {
   return LIMITS.fontPx[key] ?? LIMITS.fontPx.text;
 }
 
+export const isTextOnly = (s: SectionMeasure): boolean => s.media === 0 && s.controls === 0 && s.surfaces < LIMITS.minSurfaces;
+
 export function evaluate(m: PageMeasure): Finding[] {
   const out: Finding[] = [];
   const desktop = m.viewports.find((v) => v.name === "desktop");
@@ -65,6 +85,14 @@ export function evaluate(m: PageMeasure): Finding[] {
   if (sections.length > LIMITS.maxSections) out.push(err("sections", `${sections.length} sections, max ${LIMITS.maxSections}.`));
   if (m.h1Count !== 1) out.push(err("h1", `Expected exactly one <h1>, found ${m.h1Count}.`));
   if (m.headerLinks > LIMITS.maxHeaderLinks) out.push(err("header", `Header has ${m.headerLinks} links; logo + call button only (max ${LIMITS.maxHeaderLinks}).`));
+
+  // Craft floor
+  if (!m.headerImage) {
+    if (m.wordmarkReason) out.push({ level: "info", rule: "logo", message: `No logo image. Allowed: data-wordmark="${m.wordmarkReason}".` });
+    else out.push(err("logo", "No logo image in <header>: use the client's own logo file. Only if they have none, set data-wordmark=\"<reason>\" on <header>."));
+  }
+  const textOnly = sections.filter(isTextOnly);
+  if (textOnly.length > LIMITS.maxTextOnlySections) out.push(err("text-only-sections", `${textOnly.length} of ${sections.length} sections are only text (${textOnly.map((s) => s.id).join(", ")}), max ${LIMITS.maxTextOnlySections}. Give them a photo, drawing or component built from the client's material.`));
 
   // Height
   if (desktop) {

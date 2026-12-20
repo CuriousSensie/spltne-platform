@@ -16,9 +16,15 @@ Source: the partner's brief of 3 Dec 2026 (`h-20.docx`). These sit **on top of**
 
 Mark every section `<section data-section="name">` inside `<main>`; the check measures those.
 
+## Floor (also enforced by `check`)
+
+- The client's own logo file as an `<img>` in the header. `data-wordmark="<reason>"` on `<header>` only if they have none.
+- At most 2 text-only sections (no 64px+ image or drawing, no control, fewer than 4 boxed surfaces). This is a backstop, not a target.
+
 ## Content
 
 - **No forms.** No `<form>`, `<input>`, `<textarea>`, `<select>` outside the shared NextSteps block. Contact is `tel:` and `mailto:` links. A contact form is an extra the client can order.
+- **Skip scheduling widgets and sample calendars.** If timing matters to the customer, describe agreed hours or frequency in the service copy.
 - **Header**: logo + one "call" button. No navigation menu (≤ 2 links).
 - **Never** the phrase "Free Quote" (the check also rejects the Slovenian "brezplačna ponudba / brezplačen ogled").
 - Short, clear sentences. If the company's own site has substantial good copy, reuse its wording (shortened). No sentence or meaning repeated across sections without a reason.
