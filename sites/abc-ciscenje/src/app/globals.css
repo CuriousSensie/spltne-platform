@@ -1,0 +1,69 @@
+@import "./opening.css";
+@import "./services.css";
+@import "./coverage.css";
+
+body { margin: 0 }
+html { scroll-behavior: smooth }
+.abc {
+  --yellow: #ffdb24;
+  --ink: #062f27;
+  --green: #017f01;
+  --leaf: #005536;
+  --frost: #e5f7e7;
+  --display: var(--display-latin), var(--display-extended), system-ui, sans-serif;
+  --gut: clamp(18px, 6vw, 120px);
+  --gap: clamp(56px, 6.5vw, 100px);
+  --bend: clamp(46px, 7vw, 120px);
+  --ease: cubic-bezier(.22,.75,.22,1);
+  position: relative;
+  color: var(--ink);
+  background: white;
+  font: 450 clamp(16px,1.25vw,18px)/1.55 var(--body-latin), var(--body-extended), system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+.abc *, .abc ::before, .abc ::after { box-sizing: border-box }
+.abc :where(h1,h2,h3,p,blockquote,figure,ul) { margin: 0; padding: 0 }
+.abc :where(h1,h2,h3) { font-family: var(--display); font-weight: 820; line-height: 1.04; letter-spacing: -.032em; text-wrap: balance }
+.abc h1 { font-size: clamp(42px, 5vw, 64px); letter-spacing: -.04em }
+.abc h2 { font-size: clamp(32px, 3.2vw, 40px) }
+.abc h3 { font-size: clamp(22px, 2vw, 28px) }
+.abc :where(img, svg) { display: block; max-width: 100%; height: auto }
+.abc :where(button, summary, a) { color: inherit; cursor: pointer; min-height: 44px }
+.abc :where(button) { border: none; padding: 0; font: inherit; background: none }
+.abc :where(a) { text-decoration: none }
+.abc :focus-visible { outline: 3px solid white; outline-offset: 1px; box-shadow: 0 0 0 6px var(--ink) }
+.abc .wrap { width: min(100% - 2 * var(--gut), 1350px); margin-inline: auto }
+.abc .skip { position: absolute; top: -100px; z-index: 10; background: var(--yellow); padding: 14px }
+.abc .skip:focus { top: 8px; left: 8px }
+.abc .actions { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-top: 30px }
+.abc .action {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; font-weight: 720;
+  padding: 0 22px; font-size: 16px; min-height: 56px; border-radius: 28px 28px 28px 5px;
+  transition: background .2s, color .2s, translate .2s;
+}
+.abc .action svg { width: 21px }
+.abc .call { background: var(--yellow); color: var(--ink) }
+.abc .call span { margin-right: -4px }
+.abc .mail { border: 1.5px solid currentColor }
+.abc .action:hover { background: white; color: var(--ink); translate: 0 -2px }
+@keyframes rise { from { transform: translateY(8px); opacity: .3 } }
+@media (max-width: 1100px) {
+  .abc { --gut: 4vw }
+  .abc .action { padding-inline: 17px; gap: 7px }
+}
+@media (max-width: 860px) {
+  .abc { --gut: clamp(18px, 5.3vw, 40px) }
+  .abc h1 { font-size: clamp(40px, 8vw, 52px) }
+  .abc h3 { font-size: 25px }
+}
+@media (max-width: 520px) {
+  .abc .action { font-size: 15px; padding-inline: 14px; min-height: 49px }
+  .abc .actions { margin-top: 22px; gap: 10px }
+  .abc .actions .call span { display: none }
+  .abc .action svg { width: 18px }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto }
+  .abc *, .abc ::before, .abc ::after { transition: none !important; animation: none !important }
+}
