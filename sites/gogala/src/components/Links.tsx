@@ -10,8 +10,14 @@ export function PhoneLink({ phone, children, className }: { phone: string; child
   );
 }
 
-export function SourceLink({ source }: { source: { url: string; label: string } }) {
-  if (!source.label.trim() || !/^https?:\/\/[^\s]+$/i.test(source.url)) return null;
+type Source = { url: string; label: string };
+
+export function hasSourceLink(source: Source): boolean {
+  return Boolean(source.label.trim()) && /^https?:\/\/[^\s]+$/i.test(source.url);
+}
+
+export function SourceLink({ source }: { source: Source }) {
+  if (!hasSourceLink(source)) return null;
   return (
     <a className="source-link" href={source.url} target="_blank" rel="noreferrer">
       {source.label}

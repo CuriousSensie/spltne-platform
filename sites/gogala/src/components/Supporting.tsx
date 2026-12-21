@@ -2,7 +2,7 @@ import Image from "next/image";
 import van from "@/assets/kombi-arhiv.webp";
 import tanker from "@/assets/cisterna-arhiv.jpg";
 import type { Content } from "@/content";
-import { PhoneLink, SourceLink } from "./Links";
+import { hasSourceLink, PhoneLink, SourceLink } from "./Links";
 
 function ArchiveCaption({ caption }: { caption: string }) {
   const separator = caption.indexOf(" · ");
@@ -33,10 +33,12 @@ export function FieldProof({ proof }: { proof: Content["proof"] }) {
               <p>{proof.referenceBody}</p>
               <SourceLink source={proof.referenceSource} />
             </div>
-            <aside className="field__listing">
-              <p>{proof.listingBody}</p>
-              <SourceLink source={proof.listingSource} />
-            </aside>
+            {proof.listingBody.trim() || hasSourceLink(proof.listingSource) ? (
+              <aside className="field__listing">
+                {proof.listingBody.trim() ? <p>{proof.listingBody}</p> : null}
+                <SourceLink source={proof.listingSource} />
+              </aside>
+            ) : null}
           </div>
         </div>
       </div>
