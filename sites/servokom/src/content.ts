@@ -63,16 +63,9 @@ export const content = defineContent(
       timber: detail("Wood"),
       textile: detail("Textile"),
     }),
-    library: section("Local work", {
-      base: detail("Local introduction"),
-      source: detail("Library reference"),
-      volume: text("Document title"),
-      first: text("First publication year and page"),
-      second: text("Second publication year and page"),
-    }),
     enquiry: section("Contact slip", {
       prompt: detail("Enquiry"),
-      save: text("Download contact"),
+      emailAction: text("Enquiry button label"),
     }),
   }),
   {
@@ -143,16 +136,9 @@ export const content = defineContent(
       timber: { name: "Parket in laminat", body: "Talne obloge strojno očistimo in premažemo z emulzijo." },
       textile: { name: "Tekstil", body: "Preproge globinsko posesamo in obdelamo madeže. Uporabimo lahko suho peno ali ekstrakcijsko čiščenje. Očistimo tudi oblazinjeno pohištvo." },
     },
-    library: {
-      base: { name: "Doma v Žireh", body: "Že imate svojo čistilno ekipo? Prevzamemo lahko čiščenje posamezne enote ali le obnovo talnih premazov." },
-      source: { name: "Knjižnica v Žireh", body: "Knjižnica Ivana Tavčarja Škofja Loka nas v programih dela za leti 2020 in 2024 navaja kot izvajalca čiščenja v Žireh." },
-      volume: "Program dela",
-      first: "2020 · str. 16",
-      second: "2024 · str. 17",
-    },
     enquiry: {
       prompt: { name: "Kaj želite očistiti in kje?", body: "Povejte nam, v katerem kraju je objekt, kako velika je površina in kdaj boste prostor spet potrebovali. Pri tleh nam pomaga tudi podatek o vrsti obloge." },
-      save: "Shranite stik",
+      emailAction: "Pošljite povpraševanje",
     },
   },
 );

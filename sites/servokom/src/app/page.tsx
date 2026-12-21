@@ -6,7 +6,7 @@ import { Coating } from "@/components/Coating";
 import { Window } from "@/components/Window";
 import { Hall } from "@/components/Hall";
 import { Surfaces } from "@/components/Surfaces";
-import { Library, Enquiry } from "@/components/Closing";
+import { Enquiry } from "@/components/Closing";
 
 export default async function Home() {
   const t = await getContent();
@@ -36,7 +36,6 @@ export default async function Home() {
         <Window copy={t.windows}/>
         <Hall copy={t.factory}/>
         <Surfaces copy={t.treatments}/>
-        <Library copy={t.library}/>
         <Enquiry copy={t.enquiry} business={b}/>
       </main>
       <footer className="bottom">

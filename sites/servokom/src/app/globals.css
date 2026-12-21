@@ -29,9 +29,9 @@ svg { display: block; flex: none }
 .mast .wrap,.bottom .wrap { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 84px }
 .mast .wrap { border-bottom: 1px solid #9edfff40 }
 .mast img { height: auto }
-.call,.mail,.window button,.save,.bottom a,address div { display: inline-flex; align-items: center; gap: 11px; min-height: 46px; font-weight: 720 }
-.call,.window button,.save { justify-content: center; padding: 0 21px; text-decoration: none; background: var(--lime); color: var(--ink); border-radius: 32px; box-shadow: 0 3px 0 var(--leaf); transition: transform .24s, background .24s }
-.call:hover,.window button:hover,.save:hover { transform: translateY(-2px); background: #d5ff8c }
+.call,.mail,.window button,.enquiryButton,.bottom a,address div { display: inline-flex; align-items: center; gap: 11px; min-height: 46px; font-weight: 720 }
+.call,.window button,.enquiryButton { justify-content: center; padding: 0 21px; text-decoration: none; background: var(--lime); color: var(--ink); border-radius: 32px; box-shadow: 0 3px 0 var(--leaf); transition: transform .24s, background .24s }
+.call:hover,.window button:hover,.enquiryButton:hover { transform: translateY(-2px); background: #d5ff8c }
 .mail:hover,.bottom a:hover { color: var(--water) }
 
 /* Polisher and coatings share a 680 × 540 coordinate space. */
@@ -127,18 +127,11 @@ svg { display: block; flex: none }
 .legend h3 { display: flex; align-items: center; gap: 15px }
 .legend p { color: #d1eaf5 }
 
-/* Close views and library */
+/* Close views */
 .surfaces { padding-block: var(--space); background: linear-gradient(white 0%,#f5fbfd 75%) }
 .samples { margin-top: 36px; text-align: center }
 .samples svg { width: min(88%,286px); margin: 0 auto 22px }
 .samples p { max-width: 37ch; margin-inline: auto }
-.library { padding: 58px 0; background: #c0eef9; border-block: 1px solid #7fdef5 }
-.librarySpread { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 4%; align-items: center }
-.books { position: relative; container-type: inline-size; width: min(100%,382px); margin-inline: auto; filter: drop-shadow(0 10px 5px #05253b22) }
-.books svg { width: 100% }
-.books span { position: absolute; width: 82%; left: 7%; height: 27%; top: 39%; color: white; background: var(--blue); border-radius: 14px 3px 3px 14px; border: 2px solid var(--ink); padding: 0 23% 0 4%; display: flex; justify-content: space-between; align-items: center; font-size: clamp(12px,4cqw,16px); box-shadow: inset 6px 0 5px #ffffff4f,inset 0 -4px 1px #00142a30 }
-.books span + span { top: 66%; left: 4%; color: var(--ink); background: var(--water) }
-.books span:first-of-type::after { content: ""; position: absolute; right: 16%; top: -10%; width: 10%; height: 158%; background: linear-gradient(#84ce00,var(--lime)); clip-path: polygon(0 0,100% 0,100% 100%,50% 79%,0 100%); z-index: 1 }
 
 /* Water and contact slip */
 .enquiry { position: relative; background: var(--ink); color: white; isolation: isolate; overflow: hidden }
@@ -150,9 +143,9 @@ svg { display: block; flex: none }
 .enquiry .mail:hover { color: var(--blue) }
 address div { font-size: 16px; font-weight: 520 }
 address div svg, address .mail svg { color: #07658f }
-.save { background: var(--ink); color: white; box-shadow: none; margin-top: 36px; width: 100% }
-.save:hover { background: var(--blue) }
-.enquiry address::before { content: ""; position: absolute; left: 0; width: 100%; bottom: 86px; border-bottom: 2px dashed #6599b1 }
+.enquiryButton { background: var(--ink); color: white; box-shadow: none; margin-top: 36px; width: 100% }
+.enquiryButton:hover { background: var(--blue) }
+.enquiry address:has(.enquiryButton)::before { content: ""; position: absolute; left: 0; width: 100%; bottom: 86px; border-bottom: 2px dashed #6599b1 }
 .bottom { font-size: 14px; background: #031b2d }
 .bottom a { white-space: nowrap; min-height: 50px }
 
@@ -168,9 +161,6 @@ address div svg, address .mail svg { color: #07658f }
   .switches { display: grid; grid-template-columns: 1fr 1fr }
   .operations { grid-template-columns: 42% 1fr }
   .enquirySpread { grid-template-columns: 39% 44%; gap: 9% }
-  .librarySpread { grid-template-columns: 1fr 34% 1fr; gap: 3% }
-  .books span { padding: 0 21% 0 3% }
-  .books span:first-of-type::after { right: 15%; width: 8% }
 }
 @media(max-width:900px) {
   .local { font-size: 12px; gap: 6px }
@@ -178,10 +168,6 @@ address div svg, address .mail svg { color: #07658f }
   .callout { font-size: 13px }
   .windowSpread { grid-template-columns: 47% 48%; gap: 5% }
   .legend, .samples { gap: 3% }
-  .librarySpread { grid-template-columns: 1fr 1fr }
-  .books { grid-column: 1; grid-row: 1/3 }
-  .librarySpread > div:last-child { margin-top: 24px }
-  .books span { padding-right: 21% }
   .enquirySpread { grid-template-columns: 40% 53%; gap: 7% }
   .enquirySpread > div { text-shadow: 0 1px 6px var(--ink) }
   .enquiry > img { opacity: .6 }
@@ -192,7 +178,7 @@ address div svg, address .mail svg { color: #07658f }
   .mast .wrap { min-height: 68px; width: min(535px,87%) }
   .mast img { width: 137px }
   .mast .call { min-height: 44px; font-size: 14px; padding-inline: 14px; gap: 7px }
-  .spread,.operations,.windowSpread,.librarySpread,.legend,.samples,.enquirySpread { grid-template-columns: 100%; gap: 0 }
+  .spread,.operations,.windowSpread,.legend,.samples,.enquirySpread { grid-template-columns: 100%; gap: 0 }
   .opening { padding-bottom: 32px; background: radial-gradient(ellipse 85% 40% at 50% 55%,#165d82,transparent 90%), var(--ink) }
   .lead { padding: 20px 0 0 }
   .lead h1 { margin: 11px 0 9px; font-size: clamp(38px,10.35vw,52px); line-height: 1.16 }
@@ -224,8 +210,6 @@ address div svg, address .mail svg { color: #07658f }
   .samples article { display: grid; grid-template-columns: 32% 1fr; gap: 3% }
   .samples svg { width: 119%; margin: 0 0 0 -11% }
   .samples p { margin-top: 8px }
-  .books { grid-row: auto; margin: 22px auto; width: 92% }
-  .librarySpread > div:last-child { margin: 0 }
   .enquirySpread { gap: 30px }
   .enquirySpread > div { max-width: 76% }
   .enquiry > img { object-position: 59% center; opacity: 1; mask-image: linear-gradient(to right,transparent 0%,#0003 72%,#000 88%) }
